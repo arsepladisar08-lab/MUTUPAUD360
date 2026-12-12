@@ -42,6 +42,33 @@ export type ExecutionStatus =
 
 export type ScoreValue = 0 | 1 | 2 | 3 | null;
 
+export type AuditOrigin = 'SELF_ASSESSMENT' | 'SUPERVISOR_AUDIT';
+
+export interface RuleConfigVersion {
+  version_id: string;
+  effective_date: string;
+  weights: {
+    pendidik: number;
+    tata_kelola: number;
+    sarana: number;
+    perkembangan: number;
+  };
+  thresholds: {
+    p4_max: number;
+    p3_max: number;
+    p2_max: number;
+  };
+  sla_days: {
+    P1: number;
+    P2: number;
+    P3: number;
+    P4: number;
+    BV_WORKDAYS: number;
+  };
+  holidays: string[];
+  require_ikl_for_final_priority: boolean;
+}
+
 export interface GasErrorPayload {
   code: string;
   message: string;
@@ -121,6 +148,8 @@ export interface AuditRecord {
   status: AuditStatus;
   created_by: string;
   created_by_role: RoleCode;
+  audit_origin?: AuditOrigin;
+  config_version_id?: string;
   validated_by?: string;
   validated_at?: string;
   revision_reason?: string;

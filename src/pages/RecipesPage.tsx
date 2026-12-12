@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Sparkles, Users } from 'lucide-react';
+import { CheckCircle2, Printer, Sparkles, Users } from 'lucide-react';
 import {
   PageHeroHeading,
   SPRING_SNAPPY,
@@ -50,18 +50,31 @@ export const RecipesPage: React.FC<RecipesPageProps> = ({
               </p>
             </div>
 
-            {session.role === 'PENGAWAS' && (
+            <div className="no-print flex flex-wrap items-center gap-2">
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03 }}
                 whileTap={{ scale: 0.96 }}
-                onClick={() => onApproveRecipe(active.recipe_id)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534]"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#F7F8FC]"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Setujui Resep Mutu
+                <Printer className="h-3.5 w-3.5" />
+                Cetak Resep (PDF)
               </motion.button>
-            )}
+
+              {session.role === 'PENGAWAS' && (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.03 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => onApproveRecipe(active.recipe_id)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-4 py-2 text-xs font-bold text-white hover:bg-[#166534]"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Setujui Resep Mutu
+                </motion.button>
+              )}
+            </div>
           </div>
 
           <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -147,7 +160,7 @@ export const RecipesPage: React.FC<RecipesPageProps> = ({
         </section>
       )}
 
-      <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
+      <section className="no-print rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
         <h3 className="text-sm font-extrabold text-[#111827]">
           Bank Resep Mutu SRS ({RECIPE_BANK.length} Paket: RQ01–RQ16, RH01–RH08, RE01–RE08)
         </h3>

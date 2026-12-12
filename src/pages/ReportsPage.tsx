@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Download, FileSpreadsheet, Printer, ShieldAlert } from 'lucide-react';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { APP_DISCLAIMERS } from '../data/srsMasterData';
+import { IS_LIVE_BACKEND } from '../lib/gasClient';
 import type { AuditRecord, QueueRecord, UserSession } from '../types/mutu';
 
 interface ReportsPageProps {
@@ -28,6 +29,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     const metaLines = [
       `# MUTU PAUD 360+ — LAPORAN AGREGAT`,
       `# SISTEM: MUTU PAUD 360+ — DISPENDIK-02`,
+      `# SUMBER DATA: ${IS_LIVE_BACKEND ? 'DATA_RIIL' : 'DATA_UJI'}`,
       `# VERSI RUMUS: DISPENDIK-02-v1.0 (SRS Draft 1.0)`,
       `# PERIODE: Semester Ganjil 2026/2027`,
       `# WAKTU GENERASI: ${nowIso}`,

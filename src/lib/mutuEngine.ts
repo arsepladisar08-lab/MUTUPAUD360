@@ -4,6 +4,7 @@ import type {
   PriorityLevel,
   QueueRecord,
   RoleCode,
+  RuleConfigVersion,
   ScoreValue,
   VerificationStatus,
 } from '../types/mutu';
@@ -24,6 +25,55 @@ export const SLA_BY_PRIORITY: Record<'P1' | 'P2' | 'P3' | 'P4', number> = {
   P4: 180,
 };
 
+export const DEFAULT_RULE_CONFIG_V1: RuleConfigVersion = {
+  version_id: 'DISPENDIK-02-v1.0',
+  effective_date: '2026-07-01',
+  weights: {
+    pendidik: 30,
+    tata_kelola: 20,
+    sarana: 25,
+    perkembangan: 25,
+  },
+  thresholds: {
+    p4_max: 25,
+    p3_max: 50,
+    p2_max: 75,
+  },
+  sla_days: {
+    P1: 30,
+    P2: 60,
+    P3: 90,
+    P4: 180,
+    BV_WORKDAYS: 7,
+  },
+  holidays: ['2026-12-25', '2027-01-01'],
+  require_ikl_for_final_priority: false,
+};
+
+/**
+ * Add business days in Asia/Jakarta (skipping Saturday, Sunday, and configured holidays).
+ * Used for BV = 7 hari kerja SLA per PRD Bab 8 & 12.
+ */
+export function addBusinessDaysJakarta(
+  startIso: string,
+  workdays: number,
+  holidays: string[] = DEFAULT_RULE_CONFIG_V1.holidays
+): string {
+  const [y, m, d] = startIso.split('-').map(Number);
+  const cursor = new Date(Date.UTC(y, m - 1, d));
+  const holidaySet = new Set(holidays);
+  let added = 0;
+  while (added < workdays) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const dow = cursor.getUTCDay();
+    const iso = cursor.toISOString().slice(0, 10);
+    if (dow !== 0 && dow !== 6 && !holidaySet.has(iso)) {
+      added += 1;
+    }
+  }
+  return cursor.toISOString().slice(0, 10);
+}
+
 export interface IkmResult {
   ikm_raw: number | null;
   ikm_display: string;
@@ -35,7 +85,10 @@ export interface IkmResult {
  * SRS Formula (zero intermediate rounding, display 2 decimals):
  * IKM = Sum(avg of 4 indicators per dimension * weight 30/20/25/25) / 3
  */
-export function calculateIKM(qScores: Record<string, ScoreValue>): IkmResult {
+export function calculateIKM(
+  qScores: Record<string, ScoreValue>,
+  ruleConfig: RuleConfigVersion = DEFAULT_RULE_CONFIG_V1
+): IkmResult {
   const missing: string[] = [];
   const dimensionAverages: Record<string, number | null> = {};
   let weightedSum = 0;
@@ -57,7 +110,8 @@ export function calculateIKM(qScores: Record<string, ScoreValue>): IkmResult {
     } else {
       const avg = dimSum / 4;
       dimensionAverages[dim.key] = avg;
-      weightedSum += avg * dim.weight;
+      const dimWeight = ruleConfig.weights[dim.key] ?? dim.weight;
+      weightedSum += avg * dimWeight;
     }
   }
 
@@ -141,16 +195,22 @@ export function classifyPriority(params: {
   e02?: ScoreValue;
   p0Flag?: boolean;
   isValidated: boolean;
+  iklRaw?: number | null;
+  ruleConfig?: RuleConfigVersion;
 }): PriorityLevel {
+  const cfg = params.ruleConfig ?? DEFAULT_RULE_CONFIG_V1;
   if (params.p0Flag || params.e01 === 3 || params.e02 === 3) {
     return 'P0';
   }
   if (!params.isValidated || params.ikmRaw === null || Number.isNaN(params.ikmRaw)) {
     return 'BV';
   }
-  if (params.ikmRaw < 25) return 'P4';
-  if (params.ikmRaw < 50) return 'P3';
-  if (params.ikmRaw < 75) return 'P2';
+  if (cfg.require_ikl_for_final_priority && (params.iklRaw === null || params.iklRaw === undefined)) {
+    return 'BV';
+  }
+  if (params.ikmRaw < cfg.thresholds.p4_max) return 'P4';
+  if (params.ikmRaw < cfg.thresholds.p3_max) return 'P3';
+  if (params.ikmRaw < cfg.thresholds.p2_max) return 'P2';
   return 'P1';
 }
 

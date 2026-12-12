@@ -1,6 +1,16 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertOctagon, Calculator, ChevronLeft, Save, Send } from 'lucide-react';
+import {
+  AlertOctagon,
+  AlertTriangle,
+  ArrowUpDown,
+  Calculator,
+  ChevronLeft,
+  HardDrive,
+  Save,
+  Send,
+  ShieldAlert,
+} from 'lucide-react';
 import {
   PageHeroHeading,
   SPRING_SNAPPY,
@@ -9,7 +19,12 @@ import {
 } from '../components/MotionPrimitives';
 import { AuditStatusBadge, PriorityBadge } from '../components/PriorityBadge';
 import { QPI_INDICATORS } from '../data/srsMasterData';
-import { calculateIKM, classifyPriority, QPI_DIMENSION_GROUPS } from '../lib/mutuEngine';
+import {
+  calculateIKM,
+  classifyPriority,
+  DEFAULT_RULE_CONFIG_V1,
+  QPI_DIMENSION_GROUPS,
+} from '../lib/mutuEngine';
 import type { AuditRecord, ScoreValue, UserSession } from '../types/mutu';
 
 interface AuditQpiPageProps {
@@ -17,8 +32,18 @@ interface AuditQpiPageProps {
   audits: AuditRecord[];
   selectedAuditId: string;
   onSelectAudit: (id: string) => void;
-  onSaveDraft: (auditId: string, qScores: Record<string, ScoreValue>, notes: string) => Promise<void>;
-  onSubmitValidation: (auditId: string, qScores: Record<string, ScoreValue>, notes: string) => Promise<void>;
+  onSaveDraft: (
+    auditId: string,
+    qScores: Record<string, ScoreValue>,
+    notes: string,
+    eScores?: Record<string, ScoreValue>
+  ) => Promise<void>;
+  onSubmitValidation: (
+    auditId: string,
+    qScores: Record<string, ScoreValue>,
+    notes: string,
+    eScores?: Record<string, ScoreValue>
+  ) => Promise<void>;
   onEscalateP0: (auditId: string, reason: string) => Promise<void>;
   onBack: () => void;
 }
@@ -30,6 +55,35 @@ const SCORE_OPTIONS: { value: ScoreValue; label: string }[] = [
   { value: 3, label: '3' },
   { value: null, label: 'BV' },
 ];
+
+const RISK_ITEMS = [
+  {
+    code: 'E01',
+    title: 'Risiko Keselamatan Fisik & Lingkungan',
+    desc: 'Skor 3 memicu Eskalasi P0 segera tanpa menunggu audit lengkap.',
+    critical: true,
+  },
+  {
+    code: 'E02',
+    title: 'Risiko Perlindungan & Keamanan Anak',
+    desc: 'Skor 3 memicu Eskalasi P0 segera (tanpa PII anak).',
+    critical: true,
+  },
+  {
+    code: 'E07',
+    title: 'Hambatan Akses & Geografis Layanan',
+    desc: 'Keterjangkauan akses jalan, transportasi, atau wilayah binaan.',
+    critical: false,
+  },
+  {
+    code: 'E08',
+    title: 'Keterbatasan Kapasitas Satuan & Guru',
+    desc: 'Rasio guru-anak, ketersediaan perangkat ajar, atau beban operasional.',
+    critical: false,
+  },
+] as const;
+
+const DRAFT_STORAGE_PREFIX = 'mutu360_qpi_draft_';
 
 export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   session,
@@ -46,30 +100,106 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   const [localScores, setLocalScores] = useState<Record<string, ScoreValue>>(
     current?.q_scores ?? {}
   );
+  const [localRiskScores, setLocalRiskScores] = useState<Record<string, ScoreValue>>(
+    current?.e_scores ?? {}
+  );
   const [notes, setNotes] = useState(current?.notes ?? '');
   const [p0Reason, setP0Reason] = useState('');
   const [showP0Box, setShowP0Box] = useState(false);
   const [previewComputed, setPreviewComputed] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
 
-  React.useEffect(() => {
-    if (current) {
-      setLocalScores(current.q_scores);
-      setNotes(current.notes);
-      setPreviewComputed(false);
+  // Load server record or restore PWA local draft if present
+  useEffect(() => {
+    if (!current) return;
+    try {
+      const raw = localStorage.getItem(`${DRAFT_STORAGE_PREFIX}${current.audit_id}`);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          q_scores: Record<string, ScoreValue>;
+          e_scores?: Record<string, ScoreValue>;
+          notes: string;
+          savedAt: string;
+        };
+        setLocalScores(parsed.q_scores);
+        setLocalRiskScores(parsed.e_scores ?? current.e_scores);
+        setNotes(parsed.notes);
+        setLocalSavedAt(parsed.savedAt);
+        setIsDirty(true);
+        return;
+      }
+    } catch {
+      // ignore storage errors
     }
+    setLocalScores(current.q_scores);
+    setLocalRiskScores(current.e_scores);
+    setNotes(current.notes);
+    setLocalSavedAt(null);
+    setIsDirty(false);
+    setPreviewComputed(false);
   }, [current?.audit_id]);
 
-  const liveIkm = useMemo(() => calculateIKM(localScores), [localScores]);
+  // PWA Local Draft Auto-Save whenever dirty
+  useEffect(() => {
+    if (!current || !isDirty) return;
+    const savedAt = new Date().toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    try {
+      localStorage.setItem(
+        `${DRAFT_STORAGE_PREFIX}${current.audit_id}`,
+        JSON.stringify({
+          q_scores: localScores,
+          e_scores: localRiskScores,
+          notes,
+          savedAt,
+        })
+      );
+      setLocalSavedAt(savedAt);
+    } catch {
+      // ignore quota errors
+    }
+  }, [current?.audit_id, isDirty, localScores, localRiskScores, notes]);
+
+  const clearLocalDraft = (auditId: string) => {
+    try {
+      localStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${auditId}`);
+    } catch {
+      // ignore
+    }
+    setIsDirty(false);
+    setLocalSavedAt(null);
+  };
+
+  const confirmLeaveIfDirty = (action: () => void) => {
+    if (
+      isDirty &&
+      !window.confirm(
+        'Masih ada perubahan skor QPI/Risiko yang belum dikirim ke server (tersimpan sementara di perangkat). Tetap keluar?'
+      )
+    ) {
+      return;
+    }
+    action();
+  };
+
+  const liveIkm = useMemo(
+    () => calculateIKM(localScores, DEFAULT_RULE_CONFIG_V1),
+    [localScores]
+  );
   const previewPriority = useMemo(
     () =>
       classifyPriority({
         ikmRaw: liveIkm.ikm_raw,
-        e01: current?.e_scores.E01,
-        e02: current?.e_scores.E02,
+        e01: localRiskScores.E01 ?? current?.e_scores.E01,
+        e02: localRiskScores.E02 ?? current?.e_scores.E02,
         p0Flag: current?.p0_flag,
-        isValidated: current?.status === 'VALID',
+        isValidated: current?.status === 'VALID' && !isDirty,
+        ruleConfig: DEFAULT_RULE_CONFIG_V1,
       }),
-    [liveIkm.ikm_raw, current]
+    [liveIkm.ikm_raw, localRiskScores, current, isDirty]
   );
 
   if (!current) {
@@ -82,17 +212,68 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
 
   const canEdit = session.role === 'PENGAWAS' || session.role === 'KEPALA_TK';
   const dimDef = QPI_DIMENSION_GROUPS.find((d) => d.key === activeDim) ?? QPI_DIMENSION_GROUPS[0];
-  const dimIndicators = QPI_INDICATORS.filter((ind) => (dimDef.codes as readonly string[]).includes(ind.code));
+  const dimIndicators = QPI_INDICATORS.filter((ind) =>
+    (dimDef.codes as readonly string[]).includes(ind.code)
+  );
+  const originLabel =
+    (current.audit_origin ?? (current.created_by_role === 'KEPALA_TK' ? 'SELF_ASSESSMENT' : 'SUPERVISOR_AUDIT')) ===
+    'SELF_ASSESSMENT'
+      ? 'Swa-Penilaian Kepala TK'
+      : 'Audit Resmi Pengawas';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeroHeading
         prefix="Instrumen"
         highlight="cek mutu"
         suffix="(Q01–Q16)"
         highlightClass="bg-[#D8D0FF]"
-        subtitle="Skor 0 (tanpa kesenjangan) hingga 3 (berat) atau BV. Bobot SRS: 30% / 20% / 25% / 25%."
+        subtitle="Bobot SRS terversi: 30% Pendidik • 20% Tata Kelola • 25% Sarana • 25% Perkembangan."
+        rightSlot={
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-[#111827] shadow-soft">
+              {current.config_version_id ?? DEFAULT_RULE_CONFIG_V1.version_id}
+            </span>
+            <span className="rounded-full bg-[#EDE9FE] px-3 py-1.5 text-[11px] font-extrabold text-[#111827]">
+              {originLabel}
+            </span>
+          </div>
+        }
       />
+
+      {/* PRD Bab 12 #2: High-Contrast Score Direction Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[22px] border border-[#111827]/15 bg-[#EDE9FE] px-4 py-3 text-xs text-[#111827]">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#111827] text-[#FDE68A]">
+            <ArrowUpDown className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="font-extrabold">
+              Arah Skor Cek Mutu (IKM): 0 = Baik / Tanpa Kesenjangan → 3 = Kesenjangan Berat
+            </p>
+            <p className="text-[11px] text-[#374151]">
+              Semakin tinggi skor QPI, semakin besar kesenjangan mutu (berlawanan dengan arah skor Cek Layanan IKL).
+            </p>
+          </div>
+        </div>
+        {localSavedAt && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#15803D] shadow-sm">
+            <HardDrive className="h-3.5 w-3.5" />
+            Draft lokal tersimpan ({localSavedAt})
+          </span>
+        )}
+      </div>
+
+      {/* PRD Bab 7 & 15: Explicit Re-validation Warning when editing a VALID audit */}
+      {current.status === 'VALID' && canEdit && (
+        <div className="flex items-start gap-2.5 rounded-[22px] border border-[#F59E0B] bg-[#FEF3C7] px-4 py-3 text-xs text-[#111827]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+          <p>
+            Audit ini berstatus <strong>VALID</strong>. Menyimpan perubahan skor akan{' '}
+            <strong>membatalkan validasi secara otomatis</strong> dan mewajibkan validasi ulang Pengawas (riwayat lama tetap tersimpan).
+          </p>
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div className="space-y-1.5">
@@ -102,7 +283,10 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           <select
             id="qpi-audit-select"
             value={current.audit_id}
-            onChange={(e) => onSelectAudit(e.target.value)}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              confirmLeaveIfDirty(() => onSelectAudit(nextId));
+            }}
             className="rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-3.5 py-2 text-xs font-bold text-[#111827]"
           >
             {audits.map((a) => (
@@ -195,9 +379,10 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                           whileTap={{ scale: 0.9 }}
                           transition={SPRING_SNAPPY}
                           disabled={!canEdit}
-                          onClick={() =>
-                            setLocalScores((prev) => ({ ...prev, [ind.code]: opt.value }))
-                          }
+                          onClick={() => {
+                            setLocalScores((prev) => ({ ...prev, [ind.code]: opt.value }));
+                            setIsDirty(true);
+                          }}
                           className={`h-9 min-w-[42px] rounded-full font-mono text-xs font-extrabold transition-colors ${
                             selected
                               ? opt.value === 3
@@ -214,10 +399,10 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                 </div>
 
                 <div className="mt-3 grid gap-1.5 rounded-2xl bg-[#F7F8FC] p-3 text-[11px] text-[#374151] sm:grid-cols-2">
-                  <p><strong>0:</strong> {ind.rubric_0}</p>
-                  <p><strong>1:</strong> {ind.rubric_1}</p>
-                  <p><strong>2:</strong> {ind.rubric_2}</p>
-                  <p><strong>3:</strong> {ind.rubric_3}</p>
+                  <p><strong>0 (Baik):</strong> {ind.rubric_0}</p>
+                  <p><strong>1 (Ringan):</strong> {ind.rubric_1}</p>
+                  <p><strong>2 (Sedang):</strong> {ind.rubric_2}</p>
+                  <p><strong>3 (Berat):</strong> {ind.rubric_3}</p>
                 </div>
               </div>
             </StaggerItem>
@@ -225,25 +410,90 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         })}
       </StaggerContainer>
 
-      <div className="rounded-[26px] border border-[#FCA5A5] bg-[#FEF2F2] p-4 shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-extrabold text-[#991B1B]">
-            <AlertOctagon className="h-4 w-4" />
-            <span>Pemicu Darurat P0 (E01=3 Keselamatan Fisik / E02=3 Perlindungan Anak)</span>
+      {/* PRD Bab 12 #3: Dedicated Risk Check Panel (E01, E02, E07, E08) */}
+      <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[#FEF2F2] text-[#DC2626]">
+              <ShieldAlert className="h-4 w-4" />
+            </span>
+            <div>
+              <h3 className="text-sm font-extrabold text-[#111827]">
+                Pemeriksaan Risiko Khusus (E01, E02, E07, E08)
+              </h3>
+              <p className="text-xs text-[#6B7280]">
+                Skor 0 (aman) hingga 3 (kritis). Nilai E01=3 atau E02=3 langsung memicu Prioritas P0.
+              </p>
+            </div>
           </div>
           {canEdit && (
             <motion.button
               type="button"
               whileTap={{ scale: 0.96 }}
               onClick={() => setShowP0Box((v) => !v)}
-              className="rounded-full bg-[#DC2626] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
             >
+              <AlertOctagon className="h-3.5 w-3.5" />
               {showP0Box ? 'Tutup Form P0' : 'Eskalasi P0 Segera'}
             </motion.button>
           )}
         </div>
+
+        <div className="mt-4 grid gap-3 md:grid-cols-2">
+          {RISK_ITEMS.map((item) => {
+            const val = localRiskScores[item.code] ?? null;
+            return (
+              <div
+                key={item.code}
+                className={`rounded-2xl border p-3.5 ${
+                  item.critical && val === 3
+                    ? 'border-[#FCA5A5] bg-[#FEF2F2]'
+                    : 'border-[#E5E7EB] bg-[#F7F8FC]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold ${
+                      item.critical ? 'bg-[#FEE2E2] text-[#991B1B]' : 'bg-[#EDE9FE] text-[#111827]'
+                    }`}
+                  >
+                    {item.code}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {SCORE_OPTIONS.map((opt) => {
+                      const sel = val === opt.value;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          disabled={!canEdit}
+                          onClick={() => {
+                            setLocalRiskScores((prev) => ({ ...prev, [item.code]: opt.value }));
+                            setIsDirty(true);
+                          }}
+                          className={`h-7 min-w-[32px] rounded-full font-mono text-[11px] font-extrabold transition-colors ${
+                            sel
+                              ? opt.value === 3 && item.critical
+                                ? 'bg-[#DC2626] text-white'
+                                : 'bg-[#111827] text-white'
+                              : 'border border-[#E5E7EB] bg-white text-[#374151] hover:bg-[#EDE9FE]'
+                          } disabled:opacity-55`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs font-extrabold text-[#111827]">{item.title}</p>
+                <p className="mt-0.5 text-[11px] text-[#6B7280]">{item.desc}</p>
+              </div>
+            );
+          })}
+        </div>
+
         {showP0Box && (
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+          <div className="mt-4 flex flex-col gap-2 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 sm:flex-row">
             <input
               type="text"
               value={p0Reason}
@@ -259,68 +509,82 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                 setP0Reason('');
                 setShowP0Box(false);
               }}
-              className="rounded-full bg-[#991B1B] px-4 py-2 text-xs font-bold text-white"
+              className="rounded-full bg-[#DC2626] px-4 py-2 text-xs font-bold text-white hover:bg-[#B91C1C]"
             >
-              Konfirmasi P0
+              Konfirmasi Eskalasi P0
             </button>
           </div>
         )}
-      </div>
+      </section>
 
       <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
-        <label htmlFor="qpi-notes" className="block text-xs font-bold text-[#374151]">
-          Catatan Observasi Audit (Anonim)
+        <label htmlFor="qpi-notes" className="block text-xs font-extrabold text-[#111827]">
+          Catatan Observasi Lapangan (Agregat Tanpa PII Anak)
         </label>
         <textarea
           id="qpi-notes"
-          rows={2}
+          rows={3}
           disabled={!canEdit}
           value={notes}
-          onChange={(e) => setNotes(e.target.value)}
-          className="mt-1.5 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] p-3 text-xs text-[#111827]"
+          onChange={(e) => {
+            setNotes(e.target.value);
+            setIsDirty(true);
+          }}
+          placeholder="Ringkasan temuan kelas, perangkat ajar, atau tindak lanjut awal..."
+          className="mt-2 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] p-3 text-xs focus:border-[#111827] focus:bg-white focus:outline-none"
         />
+      </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-4">
-          <button
+      {/* Common Action Bar matching PRD Bab 7 */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.96 }}
+          onClick={() => confirmLeaveIfDirty(onBack)}
+          className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#111827] shadow-soft hover:bg-[#F7F8FC]"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Kembali
+        </motion.button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <motion.button
             type="button"
-            onClick={onBack}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#374151] hover:bg-[#F7F8FC]"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => setPreviewComputed(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-4 py-2 text-xs font-extrabold text-[#111827] shadow-soft"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            Kembali
-          </button>
+            <Calculator className="h-3.5 w-3.5" />
+            Hitung IKM
+          </motion.button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              onClick={() => setPreviewComputed(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#D8D0FF]"
-            >
-              <Calculator className="h-3.5 w-3.5" />
-              Hitung (Sementara)
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              disabled={!canEdit}
-              onClick={() => onSaveDraft(current.audit_id, localScores, notes)}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#F7F8FC] disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              Simpan Draft
-            </motion.button>
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.96 }}
-              disabled={!canEdit}
-              onClick={() => onSubmitValidation(current.audit_id, localScores, notes)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white hover:bg-[#1F2937] disabled:opacity-50"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Ajukan Validasi
-            </motion.button>
-          </div>
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            disabled={!canEdit}
+            onClick={async () => {
+              await onSaveDraft(current.audit_id, localScores, notes, localRiskScores);
+              clearLocalDraft(current.audit_id);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] disabled:opacity-50"
+          >
+            <Save className="h-3.5 w-3.5" />
+            Simpan Draft
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            disabled={!canEdit}
+            onClick={async () => {
+              await onSubmitValidation(current.audit_id, localScores, notes, localRiskScores);
+              clearLocalDraft(current.audit_id);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
+          >
+            <Send className="h-3.5 w-3.5" />
+            Ajukan Validasi
+          </motion.button>
         </div>
       </div>
     </div>

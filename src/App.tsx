@@ -269,8 +269,8 @@ export const App: React.FC = () => {
                       selectedAuditId={selectedAuditId}
                       onSelectAudit={setSelectedAuditId}
                       onBack={() => setActiveMenu('M02')}
-                      onSaveDraft={async (auditId, qScores, notes) => {
-                        const res = await callGasApi('audits.saveDraft', { audit_id: auditId, q_scores: qScores, notes });
+                      onSaveDraft={async (auditId, qScores, notes, eScores) => {
+                        const res = await callGasApi('audits.saveDraft', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Draft Tersimpan', 'Draft tidak menerbitkan prioritas sebelum divalidasi Pengawas.');
                           await refreshAll();
@@ -278,8 +278,8 @@ export const App: React.FC = () => {
                           pushToast('error', 'Gagal Menyimpan Draft', res.error?.message);
                         }
                       }}
-                      onSubmitValidation={async (auditId, qScores, notes) => {
-                        const res = await callGasApi('audits.submitValidation', { audit_id: auditId, q_scores: qScores, notes });
+                      onSubmitValidation={async (auditId, qScores, notes, eScores) => {
+                        const res = await callGasApi('audits.submitValidation', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Diajukan ke Validasi (M06)');
                           await refreshAll();
@@ -305,6 +305,7 @@ export const App: React.FC = () => {
                       audits={audits}
                       selectedAuditId={selectedAuditId}
                       onSelectAudit={setSelectedAuditId}
+                      onBack={() => setActiveMenu('M02')}
                       onSaveDraft={async (auditId, hScores) => {
                         const res = await callGasApi('audits.saveDraft', { audit_id: auditId, h_scores: hScores });
                         if (isGasSuccess(res)) {

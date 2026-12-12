@@ -32,8 +32,9 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
   const [formState, setFormState] = useState({
     school_name: '',
     npsn: '',
-    district_name: 'Wonokromo',
+    district_name: 'Rungkut',
     kelurahan: '',
+    status_lembaga: 'Swasta' as 'Negeri' | 'Swasta',
     principal_name: '',
     phone: '',
     address: '',
@@ -57,6 +58,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
       npsn: s.npsn,
       district_name: s.district_name,
       kelurahan: s.kelurahan,
+      status_lembaga: s.status_lembaga,
       principal_name: s.principal_name,
       phone: s.phone,
       address: s.address,
@@ -72,8 +74,9 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
     setFormState({
       school_name: '',
       npsn: `205600${schools.length + 1}`,
-      district_name: 'Wonokromo',
-      kelurahan: 'Darmo',
+      district_name: 'Rungkut',
+      kelurahan: 'Rungkut Kidul',
+      status_lembaga: 'Swasta',
       principal_name: '',
       phone: '',
       address: '',
@@ -254,6 +257,17 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                         onChange={(e) => setFormState({ ...formState, school_name: e.target.value })}
                         className="mt-1 w-full rounded-2xl border border-[#E5E7EB] px-3.5 py-2 text-xs"
                       />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#374151]">Jenis Satuan TK</label>
+                      <select
+                        value={formState.status_lembaga}
+                        onChange={(e) => setFormState({ ...formState, status_lembaga: e.target.value as 'Negeri' | 'Swasta' })}
+                        className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-white px-3.5 py-2 text-xs font-semibold"
+                      >
+                        <option value="Swasta">TK Swasta</option>
+                        <option value="Negeri">TK Negeri</option>
+                      </select>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
