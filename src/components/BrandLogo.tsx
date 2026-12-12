@@ -2,41 +2,100 @@ import React from 'react';
 
 interface BrandLogoProps {
   compact?: boolean;
+  className?: string;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false }) => {
-  return (
-    <div className="flex items-center gap-2.5 select-none">
-      <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#111827] shadow-sm">
+/**
+ * Exact original MUTU PAUD 360+ SVG logo from the initial Stitch reference:
+ * Schoolhouse roof (#111827), purple & green learner figures (#6D28D9 / #15803D),
+ * fresh green swoosh arc (#65A30D), and Plus Jakarta Sans 800 wordmark.
+ */
+export const BrandLogo: React.FC<BrandLogoProps> = ({ compact = false, className = '' }) => {
+  if (compact) {
+    return (
+      <div className={`inline-flex items-center select-none ${className}`}>
         <svg
-          width="26"
-          height="26"
-          viewBox="0 0 32 32"
-          fill="none"
           xmlns="http://www.w3.org/2000/svg"
-          aria-hidden="true"
+          viewBox="0 0 56 56"
+          className="h-9 w-9 shrink-0"
+          role="img"
+          aria-label="Logo MUTU PAUD 360+"
         >
-          <circle cx="16" cy="16" r="11" stroke="#D8D0FF" strokeWidth="2.75" strokeDasharray="46 18" />
-          <circle cx="16" cy="16" r="6.5" stroke="#BBF7D0" strokeWidth="2.5" />
-          <circle cx="24" cy="9" r="3" fill="#FDE68A" />
-          <path d="M16 12.5V19.5M12.5 16H19.5" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" />
+          <path
+            d="M8 26 L28 10 L48 26"
+            fill="none"
+            stroke="#111827"
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="22" cy="23" r="3.5" fill="#6D28D9" />
+          <path d="M16 36 C16 30, 28 30, 28 36" fill="#6D28D9" />
+          <circle cx="34" cy="24" r="3.2" fill="#15803D" />
+          <path d="M29 36 C29 31, 39 31, 39 36" fill="#15803D" />
+          <path
+            d="M10 41 Q28 49 47 39"
+            fill="none"
+            stroke="#65A30D"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+          />
         </svg>
       </div>
-      {!compact && (
-        <div className="leading-tight">
-          <div className="flex items-center gap-1.5">
-            <span className="text-sm font-extrabold tracking-tight text-[#111827]">
-              MUTU PAUD
-            </span>
-            <span className="inline-flex items-center rounded-full bg-[#FDE68A] px-2 py-0.5 font-mono text-[11px] font-bold text-[#111827] ring-1 ring-[#F59E0B]/40">
-              360+
-            </span>
-          </div>
-          <p className="text-[11px] font-medium text-[#6B7280]">
-            Surabaya Innovathon • DISPENDIK-02
-          </p>
-        </div>
-      )}
+    );
+  }
+
+  return (
+    <div className={`inline-flex items-center select-none ${className}`}>
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 210 56"
+        className="h-10 w-auto"
+        role="img"
+        aria-label="MUTU PAUD 360+"
+      >
+        <path
+          d="M8 26 L28 10 L48 26"
+          fill="none"
+          stroke="#111827"
+          strokeWidth="3.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="22" cy="23" r="3.5" fill="#6D28D9" />
+        <path d="M16 36 C16 30, 28 30, 28 36" fill="#6D28D9" />
+        <circle cx="34" cy="24" r="3.2" fill="#15803D" />
+        <path d="M29 36 C29 31, 39 31, 39 36" fill="#15803D" />
+        <path
+          d="M10 41 Q28 49 47 39"
+          fill="none"
+          stroke="#65A30D"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+        <text
+          x="58"
+          y="27"
+          fill="#111827"
+          fontFamily="'Plus Jakarta Sans', system-ui, sans-serif"
+          fontWeight="800"
+          fontSize="16"
+          letterSpacing="-0.02em"
+        >
+          MUTU PAUD
+        </text>
+        <text
+          x="58"
+          y="46"
+          fill="#65A30D"
+          fontFamily="'Plus Jakarta Sans', system-ui, sans-serif"
+          fontWeight="800"
+          fontSize="18"
+          letterSpacing="-0.01em"
+        >
+          360+
+        </text>
+      </svg>
     </div>
   );
 };

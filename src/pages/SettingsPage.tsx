@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { History, Settings, Trash2, Users } from 'lucide-react';
+import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import type { AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu';
 
 interface SettingsPageProps {
@@ -23,7 +25,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   const isAdmin = session.role === 'ADMIN_DISPENDIK';
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <PageHeroHeading
+        prefix="Pengaturan"
+        highlight="tata kelola"
+        highlightClass="bg-[#EDE9FE]"
+        subtitle="Versi bobot SRS, manajemen pengguna RBAC, dan log audit imutabel (append-only)."
+      />
+
       <div className="flex flex-wrap gap-2">
         {[
           { id: 'config', label: 'Konfigurasi & Bobot SRS', icon: Settings },
@@ -31,26 +40,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           { id: 'logs', label: 'Log Audit Imutabel', icon: History },
         ].map((item) => {
           const Icon = item.icon;
+          const active = tab === item.id;
           return (
-            <button
+            <motion.button
               key={item.id}
               type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={SPRING_SNAPPY}
               onClick={() => setTab(item.id as 'config' | 'users' | 'logs')}
-              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-colors ${
-                tab === item.id
-                  ? 'bg-[#111827] text-white'
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold transition-colors ${
+                active
+                  ? 'bg-[#111827] text-white shadow-soft'
                   : 'border border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#EDE9FE]'
               }`}
             >
               <Icon className="h-3.5 w-3.5" />
               {item.label}
-            </button>
+            </motion.button>
           );
         })}
       </div>
 
       {tab === 'config' && config && (
-        <section className="rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-soft">
+        <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#111827]">
@@ -62,27 +74,29 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
             </div>
             {isAdmin && (
               <div className="flex flex-wrap gap-2">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   onClick={onApproveConfig}
                   className="rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white"
                 >
                   Sahkan Versi Baru (PIN)
-                </button>
-                <button
+                </motion.button>
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   onClick={onPurgeSeed}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DC2626] bg-[#FEF2F2] px-4 py-2 text-xs font-bold text-[#991B1B]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Purge Data Dummy (PIN)
-                </button>
+                  Bersihkan Data Uji (PIN)
+                </motion.button>
               </div>
             )}
           </div>
 
           <div className="mt-5 grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl bg-[#EDE9FE]/60 p-4 text-xs">
+            <div className="rounded-[22px] bg-[#EDE9FE]/80 p-4 text-xs">
               <p className="font-extrabold text-[#111827]">Bobot Dimensi QPI (100%)</p>
               <ul className="mt-2 space-y-1 font-mono">
                 <li>Pendidik &amp; Pembelajaran: {config.weights.pendidik}%</li>
@@ -91,7 +105,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <li>Perkembangan &amp; Inklusi: {config.weights.perkembangan}%</li>
               </ul>
             </div>
-            <div className="rounded-2xl bg-[#FEF3C7]/70 p-4 text-xs">
+            <div className="rounded-[22px] bg-[#FEF3C7]/80 p-4 text-xs">
               <p className="font-extrabold text-[#111827]">Ketentuan SLA (Hari Kalender)</p>
               <ul className="mt-2 space-y-1 font-mono">
                 <li>P1: {config.sla_days.P1} hari</li>
@@ -101,7 +115,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 <li>BV: maks {config.sla_days.BV_WORKDAYS} hari kerja</li>
               </ul>
             </div>
-            <div className="rounded-2xl bg-[#DCFCE7]/70 p-4 text-xs">
+            <div className="rounded-[22px] bg-[#DCFCE7]/80 p-4 text-xs">
               <p className="font-extrabold text-[#111827]">Target Ekuitas Wilayah (E09)</p>
               <ul className="mt-2 space-y-1 font-mono">
                 <li>Cakupan P1 Tepat Waktu: &gt;= {config.equity_targets.p1_timely_min_percent}%</li>
@@ -113,7 +127,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       )}
 
       {tab === 'users' && (
-        <section className="rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-soft">
+        <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
           <h2 className="text-sm font-extrabold text-[#111827]">Daftar Pengguna &amp; Peran RBAC</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-xs">
@@ -127,7 +141,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </thead>
               <tbody className="divide-y divide-[#E5E7EB]/60">
                 {users.map((u) => (
-                  <tr key={u.user_id}>
+                  <tr key={u.user_id} className="hover:bg-[#EDE9FE]/30">
                     <td className="py-2.5 font-mono font-bold">{u.username}</td>
                     <td className="py-2.5 font-semibold text-[#111827]">{u.full_name}</td>
                     <td className="py-2.5 font-mono text-xs">{u.role}</td>
@@ -145,7 +159,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
       )}
 
       {tab === 'logs' && (
-        <section className="rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-soft">
+        <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
           <h2 className="text-sm font-extrabold text-[#111827]">Log Audit Imutabel (Append-Only)</h2>
           <p className="mt-0.5 text-xs text-[#6B7280]">
             Mencatat setiap aksi sah maupun percobaan penolakan RBAC (hanya dapat dilihat oleh ADMIN_DISPENDIK &amp; PIMPINAN di backend).

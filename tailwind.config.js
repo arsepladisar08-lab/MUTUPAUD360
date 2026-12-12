@@ -4,8 +4,10 @@ export default {
   theme: {
     extend: {
       colors: {
-        obsidian: '#111827',
         canvas: '#F7F8FC',
+        surface: '#FFFFFF',
+        obsidian: '#111827',
+        muted: '#6B7280',
         'border-subtle': '#E5E7EB',
         'text-secondary': '#374151',
         'text-helper': '#6B7280',
@@ -31,12 +33,17 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       borderRadius: {
-        card: '1.25rem',
-        tile: '1.5rem',
+        bento: '26px',
+        hero: '28px',
+        card: '1.5rem',
+        tile: '1.625rem',
       },
       boxShadow: {
-        soft: '0 8px 30px rgba(17, 24, 39, 0.05)',
-        floating: '0 14px 40px rgba(17, 24, 39, 0.12)',
+        soft: '0 4px 20px rgba(17, 24, 39, 0.05)',
+        elevated: '0 12px 32px rgba(17, 24, 39, 0.09)',
+        floating: '0 18px 44px rgba(17, 24, 39, 0.14)',
+        sticker: '2px 2px 0 #111827',
+        'sticker-lg': '3px 3px 0 #111827',
       },
     },
   },

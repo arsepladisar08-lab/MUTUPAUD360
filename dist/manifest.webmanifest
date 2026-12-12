@@ -1,0 +1,65 @@
+{
+  "name": "MUTU PAUD 360+ — Sistem Mutu & Pembinaan TK",
+  "short_name": "MUTU PAUD 360+",
+  "description": "Platform diagnosis mutu 16 indikator QPI, 8 layanan PAUD HI, prioritas pembinaan P0–P4, dan Paspor Mutu satuan TK.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F7F8FC",
+  "theme_color": "#D8D0FF",
+  "lang": "id",
+  "categories": ["education", "productivity", "government"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Beranda Peta Mutu",
+      "short_name": "Beranda",
+      "url": "/?menu=M02",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Rencana Pembinaan",
+      "short_name": "Aksi 30H",
+      "url": "/?menu=M09",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Paspor Mutu",
+      "short_name": "Paspor",
+      "url": "/?menu=M11",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

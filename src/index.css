@@ -7,6 +7,7 @@
     font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
     background-color: #F7F8FC;
     color: #111827;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -22,6 +23,49 @@
 
 .stitch-sidebar-gradient {
   background: linear-gradient(180deg, #D8D0FF 0%, #EDE9FE 52%, #FCE7F3 100%);
+}
+
+.stitch-hero-lavender {
+  background: linear-gradient(180deg, #CFC4FF 0%, #D8D0FF 52%, #E2DCFF 100%);
+}
+
+.stitch-sticker {
+  border: 1.5px solid #111827;
+  box-shadow: 2px 2px 0 #111827;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+}
+
+.stitch-sticker:hover {
+  transform: translate(-1px, -2px) rotate(0deg);
+  box-shadow: 3px 4px 0 #111827;
+}
+
+.stitch-bento-card {
+  border-radius: 26px;
+  box-shadow: 0 4px 20px rgba(17, 24, 39, 0.05);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+
+.stitch-bento-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 30px rgba(17, 24, 39, 0.08);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.8s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: floatSlow 5.6s ease-in-out 1.2s infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

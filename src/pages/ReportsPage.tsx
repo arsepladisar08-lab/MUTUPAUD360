@@ -1,5 +1,7 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Download, FileSpreadsheet, Printer, ShieldAlert } from 'lucide-react';
+import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { APP_DISCLAIMERS } from '../data/srsMasterData';
 import type { AuditRecord, QueueRecord, UserSession } from '../types/mutu';
 
@@ -15,7 +17,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   session,
   audits,
   queues,
-  isDemoMode,
+  isDemoMode: _isDemoMode,
   onLogExport,
 }) => {
   const canExport = session.role !== 'KEPALA_TK';
@@ -25,7 +27,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     const nowIso = new Date().toISOString();
     const metaLines = [
       `# MUTU PAUD 360+ — LAPORAN AGREGAT`,
-      `# LABEL DATA: ${isDemoMode ? 'DATA DUMMY — MODE SIMULASI INNOVATHON' : 'DATA PRODUKSI'}`,
+      `# SISTEM: MUTU PAUD 360+ — DISPENDIK-02`,
       `# VERSI RUMUS: DISPENDIK-02-v1.0 (SRS Draft 1.0)`,
       `# PERIODE: Semester Ganjil 2026/2027`,
       `# WAKTU GENERASI: ${nowIso}`,
@@ -72,15 +74,22 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `mutu-paud-360-${isDemoMode ? 'DATA-DUMMY' : 'laporan'}.csv`;
+    link.download = `mutu-paud-360-laporan-agregat.csv`;
     link.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      <PageHeroHeading
+        prefix="Pusat"
+        highlight="laporan agregat"
+        highlightClass="bg-[#FCE7F3]"
+        subtitle="Setiap ekspor menyertakan periode, versi rumus DISPENDIK-02-v1.0, dan waktu generasi laporan."
+      />
+
       {!canExport && (
-        <div className="flex items-start gap-2.5 rounded-3xl border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
+        <div className="flex items-start gap-2.5 rounded-[26px] border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
           <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             Ekspor laporan agregat lintas kecamatan hanya tersedia untuk peran <strong>Admin Dispendik, Koordinator, Pengawas, atau Pimpinan</strong>. Kepala TK dapat mencetak Paspor Mutu sekolah sendiri melalui menu <strong>M11</strong>.
@@ -88,55 +97,58 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         </div>
       )}
 
-      <section className="rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-soft">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-base font-extrabold text-[#111827]">
-              Pusat Ekspor Laporan Agregat (M12)
-            </h2>
-            <p className="mt-0.5 text-xs text-[#6B7280]">
-              Setiap berkas ekspor wajib menyertakan metadata periode, versi rumus (<code className="font-mono">DISPENDIK-02-v1.0</code>), waktu generasi, dan label{' '}
-              <strong className="text-[#92400E]">{isDemoMode ? 'DATA DUMMY' : 'DATA PRODUKSI'}</strong>.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <button
+      <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <motion.button
             type="button"
+            whileHover={{ y: -4, scale: 1.015 }}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_SNAPPY}
             disabled={!canExport}
             onClick={() => downloadCsv('CSV')}
-            className="flex flex-col items-start rounded-3xl border border-[#E5E7EB] bg-[#EDE9FE]/60 p-5 text-left transition-colors hover:bg-[#D8D0FF] disabled:opacity-50"
+            className="flex flex-col items-start rounded-[26px] bg-[#D8D0FF] p-5 text-left shadow-soft disabled:opacity-50"
           >
-            <Download className="h-5 w-5 text-[#111827]" />
-            <p className="mt-3 text-sm font-extrabold text-[#111827]">Unduh CSV Standar</p>
-            <p className="mt-1 text-xs text-[#374151]">Siap olah analitik + header metadata SRS.</p>
-          </button>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#111827]">
+              <Download className="h-5 w-5" />
+            </span>
+            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh CSV Standar</p>
+            <p className="mt-1 text-xs text-[#111827]/75">Siap olah analitik + header metadata SRS.</p>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -4, scale: 1.015 }}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_SNAPPY}
             disabled={!canExport}
             onClick={() => downloadCsv('EXCEL_CSV')}
-            className="flex flex-col items-start rounded-3xl border border-[#E5E7EB] bg-[#DCFCE7]/70 p-5 text-left transition-colors hover:bg-[#BBF7D0] disabled:opacity-50"
+            className="flex flex-col items-start rounded-[26px] bg-[#BBF7D0] p-5 text-left shadow-soft disabled:opacity-50"
           >
-            <FileSpreadsheet className="h-5 w-5 text-[#15803D]" />
-            <p className="mt-3 text-sm font-extrabold text-[#111827]">Unduh Excel (UTF-8 BOM)</p>
-            <p className="mt-1 text-xs text-[#374151]">Langsung rapi dibuka di Microsoft Excel.</p>
-          </button>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#15803D]">
+              <FileSpreadsheet className="h-5 w-5" />
+            </span>
+            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh Excel (UTF-8 BOM)</p>
+            <p className="mt-1 text-xs text-[#111827]/75">Langsung rapi dibuka di Microsoft Excel.</p>
+          </motion.button>
 
-          <button
+          <motion.button
             type="button"
+            whileHover={{ y: -4, scale: 1.015 }}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_SNAPPY}
             disabled={!canExport}
             onClick={async () => {
               await onLogExport('PDF_PRINT');
               window.print();
             }}
-            className="flex flex-col items-start rounded-3xl border border-[#E5E7EB] bg-[#FCE7F3]/70 p-5 text-left transition-colors hover:bg-[#F3BCEB] disabled:opacity-50"
+            className="flex flex-col items-start rounded-[26px] bg-[#F3BCEB] p-5 text-left shadow-soft disabled:opacity-50"
           >
-            <Printer className="h-5 w-5 text-[#111827]" />
-            <p className="mt-3 text-sm font-extrabold text-[#111827]">Cetak Ringkasan PDF</p>
-            <p className="mt-1 text-xs text-[#374151]">Cetak rekap lintas kecamatan dengan label DATA DUMMY.</p>
-          </button>
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#111827]">
+              <Printer className="h-5 w-5" />
+            </span>
+            <p className="mt-4 text-sm font-extrabold text-[#111827]">Cetak Ringkasan PDF</p>
+            <p className="mt-1 text-xs text-[#111827]/75">Cetak rekap lintas kecamatan siap arsip PDF.</p>
+          </motion.button>
         </div>
       </section>
     </div>

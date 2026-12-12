@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { CheckSquare, ShieldAlert } from 'lucide-react';
+import {
+  PageHeroHeading,
+  SPRING_SNAPPY,
+  StaggerContainer,
+  StaggerItem,
+} from '../components/MotionPrimitives';
 import { VerificationBadge } from '../components/PriorityBadge';
 import { VERIFICATION_LABELS } from '../data/srsMasterData';
 import { calculateCRT } from '../lib/mutuEngine';
@@ -42,46 +49,62 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
   const isSelfExecuted = selected && selected.executor_user_id === session.user_id;
 
   return (
-    <div className="space-y-5">
-      {/* CRT Formula Summary */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-3xl bg-[#FEF3C7] p-4 shadow-soft">
-          <p className="text-[11px] font-bold uppercase text-[#92400E]">CRT Kohort</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-            {crt.crt_percent !== null ? `${crt.crt_percent.toFixed(2)}%` : 'NA'}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#374151]">
-            Σ skor (0..3) ÷ (3 × {crt.evaluated_count} aksi) × 100
-          </p>
-        </div>
-        <div className="rounded-3xl bg-[#DCFCE7] p-4 shadow-soft">
-          <p className="text-[11px] font-bold uppercase text-[#15803D]">Tutup Sah (V4)</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-            {crt.v4_closed_count}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#374151]">Skor 3 tidak otomatis menjadi V4</p>
-        </div>
-        <div className="rounded-3xl bg-[#FEF2F2] p-4 shadow-soft">
-          <p className="text-[11px] font-bold uppercase text-[#991B1B]">Dibuka Ulang (V5)</p>
-          <p className="mt-1 font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-            {crt.v5_reopened_count}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[#374151]">Wajib tindak lanjut ulang</p>
-        </div>
-      </div>
+    <div className="space-y-6">
+      <PageHeroHeading
+        prefix="Verifikasi"
+        highlight="cek hasil"
+        suffix="(V0–V5 & CRT)"
+        highlightClass="bg-[#FDE68A]"
+        subtitle="Hanya V4 yang menutup temuan; V5 membuka ulang; Pengawas dilarang menutup aksi sendiri (TC15)."
+      />
+
+      <StaggerContainer className="grid gap-4 sm:grid-cols-3">
+        <StaggerItem>
+          <div className="stitch-bento-card bg-[#FEF3C7] p-5">
+            <p className="text-[11px] font-extrabold uppercase text-[#92400E]">CRT Kohort</p>
+            <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+              {crt.crt_percent !== null ? `${crt.crt_percent.toFixed(2)}%` : 'NA'}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[#374151]">
+              Σ skor (0..3) ÷ (3 × {crt.evaluated_count} aksi) × 100
+            </p>
+          </div>
+        </StaggerItem>
+        <StaggerItem>
+          <div className="stitch-bento-card bg-[#DCFCE7] p-5">
+            <p className="text-[11px] font-extrabold uppercase text-[#15803D]">Tutup Sah (V4)</p>
+            <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+              {crt.v4_closed_count}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[#374151]">Skor 3 tidak otomatis menjadi V4</p>
+          </div>
+        </StaggerItem>
+        <StaggerItem>
+          <div className="stitch-bento-card bg-[#FEF2F2] p-5">
+            <p className="text-[11px] font-extrabold uppercase text-[#991B1B]">Dibuka Ulang (V5)</p>
+            <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+              {crt.v5_reopened_count}
+            </p>
+            <p className="mt-1 text-[11px] font-medium text-[#374151]">Wajib tindak lanjut ulang</p>
+          </div>
+        </StaggerItem>
+      </StaggerContainer>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <section className="space-y-2.5 lg:col-span-5">
           {actions.map((a) => {
             const active = selected?.action_id === a.action_id;
             return (
-              <button
+              <motion.button
                 key={a.action_id}
                 type="button"
+                whileHover={{ x: 3 }}
+                whileTap={{ scale: 0.985 }}
+                transition={SPRING_SNAPPY}
                 onClick={() => setSelectedId(a.action_id)}
-                className={`w-full rounded-3xl border p-4 text-left transition-all ${
+                className={`w-full rounded-[24px] border p-4 text-left transition-colors ${
                   active
-                    ? 'border-[#111827] bg-[#111827] text-white'
+                    ? 'border-[#111827] bg-[#111827] text-white shadow-soft'
                     : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#FEF3C7]/60'
                 }`}
               >
@@ -93,12 +116,12 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                 <p className={`mt-1 text-[11px] ${active ? 'text-[#FDE68A]' : 'text-[#6B7280]'}`}>
                   Pelaksana: {a.executor_name} ({a.executor_user_id})
                 </p>
-              </button>
+              </motion.button>
             );
           })}
         </section>
 
-        <section className="rounded-3xl border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-7">
+        <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-7">
           {selected ? (
             <div className="space-y-4">
               <div>
@@ -110,7 +133,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
 
               {isSelfExecuted && (
                 <div className="rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B]">
-                  <p className="flex items-center gap-1.5 font-bold">
+                  <p className="flex items-center gap-1.5 font-extrabold">
                     <ShieldAlert className="h-4 w-4" />
                     Pengujian SRS TC15 — Larangan Tutup Aksi Sendiri
                   </p>
@@ -124,9 +147,10 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                 <p className="mb-2 text-xs font-bold text-[#374151]">Pilih Status Verifikasi (V0–V5)</p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {V_CODES.map((v) => (
-                    <button
+                    <motion.button
                       key={v}
                       type="button"
+                      whileTap={{ scale: 0.96 }}
                       onClick={() => setTargetV(v)}
                       className={`rounded-2xl border p-2.5 text-left transition-colors ${
                         targetV === v
@@ -138,7 +162,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                       <p className={`mt-0.5 text-[10px] ${targetV === v ? 'text-[#D8D0FF]' : 'text-[#6B7280]'}`}>
                         {VERIFICATION_LABELS[v].label.replace(`${v} — `, '')}
                       </p>
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
@@ -147,18 +171,19 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                 <p className="mb-2 text-xs font-bold text-[#374151]">Skor Capaian Aksi (0–3)</p>
                 <div className="flex gap-2">
                   {([0, 1, 2, 3] as const).map((n) => (
-                    <button
+                    <motion.button
                       key={n}
                       type="button"
+                      whileTap={{ scale: 0.92 }}
                       onClick={() => setScore(n)}
-                      className={`h-10 flex-1 rounded-full font-mono text-sm font-bold ${
+                      className={`h-10 flex-1 rounded-full font-mono text-sm font-extrabold ${
                         score === n
-                          ? 'bg-[#15803D] text-white'
+                          ? 'bg-[#15803D] text-white shadow-sm'
                           : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#111827]'
                       }`}
                     >
                       {n}
-                    </button>
+                    </motion.button>
                   ))}
                 </div>
               </div>
@@ -179,8 +204,9 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               )}
 
               <div className="flex justify-end pt-2">
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   onClick={() =>
                     onSubmitVerification({
                       action_id: selected.action_id,
@@ -193,7 +219,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                 >
                   <CheckSquare className="h-3.5 w-3.5" />
                   Simpan Verifikasi {targetV} (PIN)
-                </button>
+                </motion.button>
               </div>
             </div>
           ) : (

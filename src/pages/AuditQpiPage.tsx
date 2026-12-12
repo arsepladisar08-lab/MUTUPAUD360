@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { AlertOctagon, Calculator, ChevronLeft, Save, Send } from 'lucide-react';
+import {
+  PageHeroHeading,
+  SPRING_SNAPPY,
+  StaggerContainer,
+  StaggerItem,
+} from '../components/MotionPrimitives';
 import { AuditStatusBadge, PriorityBadge } from '../components/PriorityBadge';
 import { QPI_INDICATORS } from '../data/srsMasterData';
 import { calculateIKM, classifyPriority, QPI_DIMENSION_GROUPS } from '../lib/mutuEngine';
@@ -67,7 +74,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
 
   if (!current) {
     return (
-      <div className="rounded-3xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
+      <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
         Belum ada data audit pada cakupan peran ini.
       </div>
     );
@@ -78,12 +85,19 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   const dimIndicators = QPI_INDICATORS.filter((ind) => (dimDef.codes as readonly string[]).includes(ind.code));
 
   return (
-    <div className="space-y-5">
-      {/* Audit Selector + Live IKM Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-soft">
+    <div className="space-y-6">
+      <PageHeroHeading
+        prefix="Instrumen"
+        highlight="cek mutu"
+        suffix="(Q01–Q16)"
+        highlightClass="bg-[#D8D0FF]"
+        subtitle="Skor 0 (tanpa kesenjangan) hingga 3 (berat) atau BV. Bobot SRS: 30% / 20% / 25% / 25%."
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div className="space-y-1.5">
           <label htmlFor="qpi-audit-select" className="block text-[11px] font-bold uppercase text-[#6B7280]">
-            Pilih Satuan TK (Audit Q01–Q16)
+            Pilih Satuan TK
           </label>
           <select
             id="qpi-audit-select"
@@ -103,37 +117,43 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 rounded-2xl bg-[#EDE9FE] px-4 py-3">
-          <div>
-            <p className="text-[10px] font-bold uppercase text-[#374151]">
-              {previewComputed ? 'Pratinjau IKM (Hitung)' : 'Skor IKM Saat Ini'}
-            </p>
-            <p className="font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-              {liveIkm.ikm_display}
-            </p>
-            <p className="text-[11px] text-[#374151]">
-              {liveIkm.missing_codes.length > 0
-                ? `${liveIkm.missing_codes.length} indikator BV`
-                : '16/16 indikator terisi'}
-            </p>
-          </div>
-        </div>
+        <motion.div
+          key={liveIkm.ikm_display}
+          initial={{ scale: 0.94 }}
+          animate={{ scale: 1 }}
+          transition={SPRING_SNAPPY}
+          className="rounded-[22px] bg-[#D8D0FF] px-5 py-3.5 shadow-soft"
+        >
+          <p className="text-[10px] font-extrabold uppercase text-[#111827]/75">
+            {previewComputed ? 'Pratinjau IKM (Hitung)' : 'Skor IKM Saat Ini'}
+          </p>
+          <p className="font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
+            {liveIkm.ikm_display}
+          </p>
+          <p className="text-[11px] font-semibold text-[#111827]/75">
+            {liveIkm.missing_codes.length > 0
+              ? `${liveIkm.missing_codes.length} indikator BV`
+              : '16/16 indikator terisi'}
+          </p>
+        </motion.div>
       </div>
 
-      {/* 4 Weighted Dimension Tabs (30% / 20% / 25% / 25%) */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {QPI_DIMENSION_GROUPS.map((dim) => {
           const active = dim.key === activeDim;
           const avg = liveIkm.dimension_averages[dim.key];
           return (
-            <button
+            <motion.button
               key={dim.key}
               type="button"
+              whileHover={{ y: -2 }}
+              whileTap={{ scale: 0.97 }}
+              transition={SPRING_SNAPPY}
               onClick={() => setActiveDim(dim.key)}
-              className={`rounded-2xl border p-3.5 text-left transition-all ${
+              className={`rounded-[22px] border p-3.5 text-left transition-colors ${
                 active
-                  ? 'border-[#111827] bg-[#111827] text-white shadow-sm'
-                  : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#EDE9FE]/50'
+                  ? 'border-[#111827] bg-[#111827] text-white shadow-soft'
+                  : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#EDE9FE]/60'
               }`}
             >
               <div className="flex items-center justify-between font-mono text-[11px] font-bold">
@@ -143,83 +163,83 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                 </span>
               </div>
               <p className="mt-1 text-xs font-extrabold leading-snug">{dim.label}</p>
-            </button>
+            </motion.button>
           );
         })}
       </div>
 
-      {/* Indicator Scoring Cards */}
-      <div className="space-y-3">
+      <StaggerContainer key={activeDim} className="space-y-3">
         {dimIndicators.map((ind) => {
           const val = localScores[ind.code] ?? null;
           return (
-            <div
-              key={ind.code}
-              className="rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-soft"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="max-w-2xl">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-full bg-[#D8D0FF] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
-                      {ind.code}
-                    </span>
-                    <h3 className="text-sm font-extrabold text-[#111827]">{ind.title}</h3>
+            <StaggerItem key={ind.code}>
+              <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="max-w-2xl">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-[#D8D0FF] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
+                        {ind.code}
+                      </span>
+                      <h3 className="text-sm font-extrabold text-[#111827]">{ind.title}</h3>
+                    </div>
+                    <p className="mt-1 text-xs text-[#6B7280]">{ind.description}</p>
                   </div>
-                  <p className="mt-1 text-xs text-[#6B7280]">{ind.description}</p>
+
+                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Skor ${ind.code}`}>
+                    {SCORE_OPTIONS.map((opt) => {
+                      const selected = val === opt.value;
+                      return (
+                        <motion.button
+                          key={opt.label}
+                          type="button"
+                          whileTap={{ scale: 0.9 }}
+                          transition={SPRING_SNAPPY}
+                          disabled={!canEdit}
+                          onClick={() =>
+                            setLocalScores((prev) => ({ ...prev, [ind.code]: opt.value }))
+                          }
+                          className={`h-9 min-w-[42px] rounded-full font-mono text-xs font-extrabold transition-colors ${
+                            selected
+                              ? opt.value === 3
+                                ? 'bg-[#DC2626] text-white shadow-sm'
+                                : 'bg-[#111827] text-white shadow-sm'
+                              : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#EDE9FE]'
+                          } disabled:opacity-60`}
+                        >
+                          {opt.label}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Skor ${ind.code}`}>
-                  {SCORE_OPTIONS.map((opt) => {
-                    const selected = val === opt.value;
-                    return (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        disabled={!canEdit}
-                        onClick={() =>
-                          setLocalScores((prev) => ({ ...prev, [ind.code]: opt.value }))
-                        }
-                        className={`h-9 min-w-[40px] rounded-full font-mono text-xs font-bold transition-colors ${
-                          selected
-                            ? opt.value === 3
-                              ? 'bg-[#DC2626] text-white'
-                              : 'bg-[#111827] text-white'
-                            : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#EDE9FE]'
-                        } disabled:opacity-60`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
+                <div className="mt-3 grid gap-1.5 rounded-2xl bg-[#F7F8FC] p-3 text-[11px] text-[#374151] sm:grid-cols-2">
+                  <p><strong>0:</strong> {ind.rubric_0}</p>
+                  <p><strong>1:</strong> {ind.rubric_1}</p>
+                  <p><strong>2:</strong> {ind.rubric_2}</p>
+                  <p><strong>3:</strong> {ind.rubric_3}</p>
                 </div>
               </div>
-
-              <div className="mt-3 grid gap-1.5 rounded-2xl bg-[#F7F8FC] p-3 text-[11px] text-[#374151] sm:grid-cols-2">
-                <p><strong>0:</strong> {ind.rubric_0}</p>
-                <p><strong>1:</strong> {ind.rubric_1}</p>
-                <p><strong>2:</strong> {ind.rubric_2}</p>
-                <p><strong>3:</strong> {ind.rubric_3}</p>
-              </div>
-            </div>
+            </StaggerItem>
           );
         })}
-      </div>
+      </StaggerContainer>
 
-      {/* P0 Emergency Escalation Panel */}
-      <div className="rounded-3xl border border-[#FCA5A5] bg-[#FEF2F2] p-4">
+      <div className="rounded-[26px] border border-[#FCA5A5] bg-[#FEF2F2] p-4 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#991B1B]">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-[#991B1B]">
             <AlertOctagon className="h-4 w-4" />
             <span>Pemicu Darurat P0 (E01=3 Keselamatan Fisik / E02=3 Perlindungan Anak)</span>
           </div>
           {canEdit && (
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => setShowP0Box((v) => !v)}
-              className="rounded-full bg-[#DC2626] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
+              className="rounded-full bg-[#DC2626] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
             >
               {showP0Box ? 'Tutup Form P0' : 'Eskalasi P0 Segera'}
-            </button>
+            </motion.button>
           )}
         </div>
         {showP0Box && (
@@ -247,8 +267,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         )}
       </div>
 
-      {/* Notes + SRS Common Action Bar */}
-      <div className="rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-soft">
+      <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <label htmlFor="qpi-notes" className="block text-xs font-bold text-[#374151]">
           Catatan Observasi Audit (Anonim)
         </label>
@@ -272,32 +291,35 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => setPreviewComputed(true)}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#D8D0FF]"
             >
               <Calculator className="h-3.5 w-3.5" />
               Hitung (Sementara)
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               disabled={!canEdit}
               onClick={() => onSaveDraft(current.audit_id, localScores, notes)}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] hover:bg-[#F7F8FC] disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               Simpan Draft
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               disabled={!canEdit}
               onClick={() => onSubmitValidation(current.audit_id, localScores, notes)}
               className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white hover:bg-[#1F2937] disabled:opacity-50"
             >
               <Send className="h-3.5 w-3.5" />
               Ajukan Validasi
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>

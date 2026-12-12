@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Save, Send } from 'lucide-react';
+import {
+  PageHeroHeading,
+  SPRING_SNAPPY,
+  StaggerContainer,
+  StaggerItem,
+} from '../components/MotionPrimitives';
 import { PrivateEvidenceUploader } from '../components/PrivateEvidenceUploader';
 import { IKL_INDICATORS } from '../data/srsMasterData';
 import { calculateIKL } from '../lib/mutuEngine';
@@ -51,18 +58,26 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
 
   if (!current) {
     return (
-      <div className="rounded-3xl border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
+      <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#6B7280]">
         Tidak ada audit tersedia untuk peran ini.
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-[#E5E7EB] bg-white p-5 shadow-soft">
+    <div className="space-y-6">
+      <PageHeroHeading
+        prefix="Cek layanan"
+        highlight="PAUD HI"
+        suffix="(H01–H08)"
+        highlightClass="bg-[#BBF7D0]"
+        subtitle="Indikator layanan holistik integratif agregat/anonim (alias I01–I08) tanpa data pribadi anak."
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div>
           <label htmlFor="ikl-audit-select" className="block text-[11px] font-bold uppercase text-[#6B7280]">
-            Pilih Satuan TK (Cek Layanan H01–H08 / Alias I01–I08)
+            Pilih Satuan TK
           </label>
           <select
             id="ikl-audit-select"
@@ -78,23 +93,28 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
           </select>
         </div>
 
-        <div className="flex items-center gap-4 rounded-2xl bg-[#DCFCE7] px-5 py-3">
+        <motion.div
+          key={liveIkl.ikl_display}
+          initial={{ scale: 0.94 }}
+          animate={{ scale: 1 }}
+          transition={SPRING_SNAPPY}
+          className="flex items-center gap-4 rounded-[22px] bg-[#BBF7D0] px-5 py-3 shadow-soft"
+        >
           <div>
-            <p className="text-[10px] font-bold uppercase text-[#15803D]">Indeks IKL</p>
+            <p className="text-[10px] font-extrabold uppercase text-[#111827]/75">Indeks IKL</p>
             <p className="font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
               {liveIkl.ikl_display}
             </p>
           </div>
-          <div className="border-l border-[#15803D]/20 pl-4">
-            <p className="text-[10px] font-bold uppercase text-[#15803D]">Indikator Rendah (0–1)</p>
+          <div className="border-l border-[#111827]/15 pl-4">
+            <p className="text-[10px] font-extrabold uppercase text-[#111827]/75">Rendah (0–1)</p>
             <p className="font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
               {liveIkl.low_count}
             </p>
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      {/* Anti-PII Private Uploader */}
       <PrivateEvidenceUploader
         disabled={!canEdit}
         onUpload={async (meta) => {
@@ -109,76 +129,74 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         }}
       />
 
-      {/* H01-H08 / I01-I08 Cards */}
-      <div className="grid gap-3 md:grid-cols-2">
+      <StaggerContainer className="grid gap-3.5 md:grid-cols-2">
         {IKL_INDICATORS.map((ind) => {
           const val = hScores[ind.code] ?? null;
           return (
-            <div
-              key={ind.code}
-              className="rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-soft"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-[#BBF7D0] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
-                      {ind.code} / {ind.alias_code}
+            <StaggerItem key={ind.code}>
+              <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full bg-[#BBF7D0] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
+                    {ind.code} / {ind.alias_code}
+                  </span>
+                  {val !== null && val <= 1 && (
+                    <span className="rounded-full bg-[#FDE68A] px-2 py-0.5 text-[10px] font-bold text-[#111827]">
+                      Rendah
                     </span>
-                    {val !== null && val <= 1 && (
-                      <span className="rounded-full bg-[#FEF3C7] px-2 py-0.5 text-[10px] font-bold text-[#92400E]">
-                        Rendah
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-1.5 text-xs font-extrabold text-[#111827]">{ind.title}</h3>
-                  <p className="mt-0.5 text-[11px] text-[#6B7280]">{ind.description}</p>
+                  )}
+                </div>
+                <h3 className="mt-2 text-xs font-extrabold text-[#111827]">{ind.title}</h3>
+                <p className="mt-0.5 text-[11px] text-[#6B7280]">{ind.description}</p>
+
+                <div className="mt-3 flex items-center gap-1.5">
+                  {SCORE_OPTIONS.map((opt) => {
+                    const selected = val === opt.value;
+                    return (
+                      <motion.button
+                        key={opt.label}
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        transition={SPRING_SNAPPY}
+                        disabled={!canEdit}
+                        onClick={() => setHScores((prev) => ({ ...prev, [ind.code]: opt.value }))}
+                        className={`h-8 flex-1 rounded-full font-mono text-xs font-extrabold transition-colors ${
+                          selected
+                            ? 'bg-[#15803D] text-white shadow-sm'
+                            : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#DCFCE7]'
+                        } disabled:opacity-60`}
+                      >
+                        {opt.label}
+                      </motion.button>
+                    );
+                  })}
                 </div>
               </div>
-
-              <div className="mt-3 flex items-center gap-1.5">
-                {SCORE_OPTIONS.map((opt) => {
-                  const selected = val === opt.value;
-                  return (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      disabled={!canEdit}
-                      onClick={() => setHScores((prev) => ({ ...prev, [ind.code]: opt.value }))}
-                      className={`h-8 flex-1 rounded-full font-mono text-xs font-bold transition-colors ${
-                        selected
-                          ? 'bg-[#15803D] text-white'
-                          : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#DCFCE7]'
-                      } disabled:opacity-60`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            </StaggerItem>
           );
         })}
-      </div>
+      </StaggerContainer>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.96 }}
           disabled={!canEdit}
           onClick={() => onSaveDraft(current.audit_id, hScores)}
           className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] disabled:opacity-50"
         >
           <Save className="h-3.5 w-3.5" />
           Simpan Draft
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.96 }}
           disabled={!canEdit}
           onClick={() => onSubmitValidation(current.audit_id, hScores)}
           className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
         >
           <Send className="h-3.5 w-3.5" />
           Ajukan Validasi
-        </button>
+        </motion.button>
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Award, Printer } from 'lucide-react';
+import { PageHeroHeading } from '../components/MotionPrimitives';
 import { PriorityBadge, VerificationBadge } from '../components/PriorityBadge';
 import { APP_DISCLAIMERS } from '../data/srsMasterData';
 import { calculateCRT } from '../lib/mutuEngine';
@@ -16,7 +18,7 @@ export const PassportPage: React.FC<PassportPageProps> = ({
   schools,
   audits,
   actions,
-  isDemoMode,
+  isDemoMode: _isDemoMode,
 }) => {
   const [schoolId, setSchoolId] = useState(schools[0]?.school_id ?? '');
   const school = schools.find((s) => s.school_id === schoolId) ?? schools[0];
@@ -27,15 +29,24 @@ export const PassportPage: React.FC<PassportPageProps> = ({
 
   if (!school) {
     return (
-      <div className="rounded-3xl border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#6B7280]">
+      <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-8 text-center text-xs text-[#6B7280]">
         Data satuan TK tidak tersedia.
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#E5E7EB] bg-white p-4 shadow-soft">
+    <div className="space-y-6">
+      <div className="no-print">
+        <PageHeroHeading
+          prefix="Paspor"
+          highlight="mutu satuan"
+          highlightClass="bg-[#D8D0FF]"
+          subtitle="Ringkasan resmi per satuan TK siap cetak dengan indikator IKM, IKL, CRT, dan riwayat verifikasi."
+        />
+      </div>
+
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
         <select
           value={school.school_id}
           onChange={(e) => setSchoolId(e.target.value)}
@@ -48,21 +59,22 @@ export const PassportPage: React.FC<PassportPageProps> = ({
           ))}
         </select>
 
-        <button
+        <motion.button
           type="button"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.96 }}
           onClick={() => window.print()}
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white hover:bg-[#1F2937]"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white hover:bg-[#1F2937]"
         >
           <Printer className="h-3.5 w-3.5" />
           Cetak Paspor Mutu (PDF)
-        </button>
+        </motion.button>
       </div>
 
-      {/* Printable Quality Passport Card */}
-      <article className="rounded-[2rem] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
+      <article className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5E7EB] pb-5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D8D0FF] text-[#111827]">
+          <div className="flex items-start gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D8D0FF] text-[#111827] shadow-sm">
               <Award className="h-6 w-6" />
             </div>
             <div>
@@ -70,11 +82,6 @@ export const PassportPage: React.FC<PassportPageProps> = ({
                 <span className="rounded-full bg-[#111827] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#FDE68A]">
                   PASPOR MUTU PAUD 360+
                 </span>
-                {isDemoMode && (
-                  <span className="rounded-full bg-[#FDE68A] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#111827]">
-                    DATA DUMMY — SIMULASI
-                  </span>
-                )}
               </div>
               <h2 className="mt-2 text-xl font-extrabold text-[#111827]">{school.school_name}</h2>
               <p className="font-mono text-xs text-[#6B7280]">
@@ -87,8 +94,8 @@ export const PassportPage: React.FC<PassportPageProps> = ({
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="rounded-2xl bg-[#EDE9FE] p-4">
-            <p className="text-[11px] font-bold uppercase text-[#374151]">IKM (Q01–Q16)</p>
+          <div className="rounded-[22px] bg-[#EDE9FE] p-4">
+            <p className="text-[11px] font-extrabold uppercase text-[#374151]">IKM (Q01–Q16)</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
               {latestAudit?.ikm_display ?? 'BV'}
             </p>
@@ -96,8 +103,8 @@ export const PassportPage: React.FC<PassportPageProps> = ({
               Periode: {latestAudit?.period_label ?? '-'}
             </p>
           </div>
-          <div className="rounded-2xl bg-[#DCFCE7] p-4">
-            <p className="text-[11px] font-bold uppercase text-[#15803D]">IKL (H01–H08)</p>
+          <div className="rounded-[22px] bg-[#DCFCE7] p-4">
+            <p className="text-[11px] font-extrabold uppercase text-[#15803D]">IKL (H01–H08)</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
               {latestAudit?.ikl_display ?? 'BV'}
             </p>
@@ -105,8 +112,8 @@ export const PassportPage: React.FC<PassportPageProps> = ({
               Indikator rendah: {latestAudit?.low_ikl_count ?? 0}
             </p>
           </div>
-          <div className="rounded-2xl bg-[#FEF3C7] p-4">
-            <p className="text-[11px] font-bold uppercase text-[#92400E]">CRT Tindak Lanjut</p>
+          <div className="rounded-[22px] bg-[#FEF3C7] p-4">
+            <p className="text-[11px] font-extrabold uppercase text-[#92400E]">CRT Tindak Lanjut</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
               {crt.crt_percent !== null ? `${crt.crt_percent.toFixed(2)}%` : 'NA'}
             </p>
