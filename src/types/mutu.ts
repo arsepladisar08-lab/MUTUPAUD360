@@ -6,6 +6,7 @@ export type RoleCode =
   | 'PIMPINAN';
 
 export type MenuId =
+  | 'M00'
   | 'M01'
   | 'M02'
   | 'M03'

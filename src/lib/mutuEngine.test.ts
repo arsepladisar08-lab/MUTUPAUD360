@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {
+  addBusinessDaysJakarta,
   calculateCRT,
+  DEFAULT_RULE_CONFIG_V1,
   calculateIKL,
   calculateIKM,
   calculateQueueSla,
@@ -350,6 +352,46 @@ runTest('TC15', 'PENGAWAS boleh menutup V4 aksi yang dieksekusi oleh KEPALA_TK',
 });
 
 const passedCount = results.filter((r) => r.passed).length;
+
+// 22. TC16: Versioned RuleConfig isolation
+runTest('TC16', 'Mesin aturan berversi: perubahan ambang v2 tidak mengubah klasifikasi audit v1', () => {
+  const v1Priority = classifyPriority({
+    ikmRaw: 67.5,
+    isValidated: true,
+    ruleConfig: DEFAULT_RULE_CONFIG_V1,
+  });
+  const v2Config = {
+    ...DEFAULT_RULE_CONFIG_V1,
+    version_id: 'DISPENDIK-02-v2.0',
+    thresholds: { p4_max: 25, p3_max: 50, p2_max: 65 },
+  };
+  const v2Priority = classifyPriority({
+    ikmRaw: 67.5,
+    isValidated: true,
+    ruleConfig: v2Config,
+  });
+  assert(v1Priority === 'P2', 'v1 priority remains P2');
+  assert(v2Priority === 'P1', 'v2 priority uses v2 threshold');
+});
+
+// 23. TC17: BV = 7 hari kerja skipping weekends & holiday
+runTest('TC17', 'SLA BV 7 hari kerja melewati akhir pekan dan hari libur nasional 2026-12-25', () => {
+  const due = addBusinessDaysJakarta('2026-12-21', 7, ['2026-12-25', '2027-01-01']);
+  assert(due === '2026-12-31', '7 business days from Mon 2026-12-21 skipping Dec 25 -> Thu 2026-12-31');
+});
+
+// 24. TC18: Conservative option require_ikl_for_final_priority
+runTest('TC18', 'Opsi konservatif require_ikl_for_final_priority menahan prioritas ke BV bila IKL kosong', () => {
+  const strictCfg = { ...DEFAULT_RULE_CONFIG_V1, require_ikl_for_final_priority: true };
+  const p = classifyPriority({
+    ikmRaw: 67.5,
+    iklRaw: null,
+    isValidated: true,
+    ruleConfig: strictCfg,
+  });
+  assert(p === 'BV', 'Must remain BV when IKL is missing under strict config');
+});
+
 console.log(`SRS UAT Suite: ${passedCount}/${results.length} PASSED`);
 for (const r of results) {
   console.log(`[${r.passed ? 'PASS' : 'FAIL'}] ${r.id}: ${r.name}${r.error ? ` -> ${r.error}` : ''}`);

@@ -21,6 +21,7 @@ import {
 import { PriorityBadge } from '../components/PriorityBadge';
 import { ScoreDonutCard } from '../components/ScoreDonutCard';
 import { APP_DISCLAIMERS } from '../data/srsMasterData';
+import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type {
   ActionItemRecord,
   AuditRecord,
@@ -38,11 +39,13 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage: React.FC<DashboardPageProps> = ({
+  session,
   summary,
   audits,
   actions,
   onNavigate,
 }) => {
+  const allowed = ROLE_ALLOWED_MENUS[session.role];
   const p0Audits = audits.filter((a) => a.priority_level === 'P0');
   const distRows = summary?.district_equity ?? [];
   const totalForBars = Math.max(1, summary?.total_schools ?? 1);
@@ -72,7 +75,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       />
 
       {/* P0 Emergency Alert Banner */}
-      {p0Audits.length > 0 && (
+      {p0Audits.length > 0 && allowed.includes('M07') && (
         <motion.section
           role="alert"
           initial={{ opacity: 0, y: -8 }}
@@ -127,6 +130,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               Pantau 16 indikator QPI berbobot, 8 layanan PAUD HI anonim, serta progres aksi pembinaan 30 hari seluruh satuan TK binaan.
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2.5">
+              {allowed.includes('M09') && (
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03 }}
@@ -139,6 +143,8 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
               </motion.button>
+              )}
+              {allowed.includes('M06') && (
               <button
                 type="button"
                 onClick={() => onNavigate('M06')}
@@ -146,6 +152,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               >
                 Validasi ({audits.filter((a) => a.status === 'MENUNGGU_VALIDASI').length})
               </button>
+              )}
             </div>
           </div>
 
@@ -294,6 +301,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <h2 className="text-sm font-extrabold text-[#111827]">Distribusi Prioritas Bina</h2>
               <p className="text-xs text-[#6B7280]">Klasifikasi nilai mentah IKM (tanpa auto-upgrade)</p>
             </div>
+            {allowed.includes('M07') && (
             <button
               type="button"
               onClick={() => onNavigate('M07')}
@@ -301,6 +309,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             >
               Antrean
             </button>
+            )}
           </div>
 
           <div className="mt-5 space-y-3">
@@ -332,6 +341,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               <h2 className="text-sm font-extrabold text-[#111827]">Peta Ekuitas Antar Kecamatan (E09)</h2>
               <p className="text-xs text-[#6B7280]">Target SRS: P1 tepat waktu &gt;= 90%, Equity Gap &lt;= 15 pp</p>
             </div>
+            {allowed.includes('M12') && (
             <button
               type="button"
               onClick={() => onNavigate('M12')}
@@ -339,6 +349,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             >
               Ekspor M12
             </button>
+            )}
           </div>
 
           <div className="mt-4 overflow-x-auto">

@@ -1,27 +1,31 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  ArrowLeft,
   Award,
   Bell,
   Building2,
   CheckSquare,
   ClipboardCheck,
+  Compass,
   Download,
   FileBarChart2,
   Flame,
   HeartPulse,
   LayoutDashboard,
   ListChecks,
+  Lock,
   LogOut,
-  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pill,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  X,
 } from 'lucide-react';
 import { ROLE_METADATA } from '../data/srsMasterData';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type { MenuId, UserSession } from '../types/mutu';
 import { BrandLogo } from './BrandLogo';
 import { EASE_PREMIUM, SPRING_SNAPPY } from './MotionPrimitives';
@@ -36,7 +40,8 @@ export interface NavItemDef {
 }
 
 export const NAV_ITEMS: NavItemDef[] = [
-  { id: 'M02', label: 'Beranda Peta Mutu', shortLabel: 'Beranda', group: 'Utama', icon: LayoutDashboard, tileBg: 'bg-[#D8D0FF]' },
+  { id: 'M00', label: 'Beranda Aktivitas', shortLabel: 'Mulai', group: 'Utama', icon: Compass, tileBg: 'bg-[#EDE9FE]' },
+  { id: 'M02', label: 'Peta Mutu (Dashboard)', shortLabel: 'Peta', group: 'Utama', icon: LayoutDashboard, tileBg: 'bg-[#D8D0FF]' },
   { id: 'M03', label: 'Data Satuan TK', shortLabel: 'Data TK', group: 'Utama', icon: Building2, tileBg: 'bg-[#F3BCEB]' },
   { id: 'M04', label: 'Cek Mutu (Q01–Q16)', shortLabel: 'Cek Mutu', group: 'Diagnosis & Validasi', icon: ClipboardCheck, tileBg: 'bg-[#D8D0FF]' },
   { id: 'M05', label: 'Cek Layanan (H01–H08)', shortLabel: 'Layanan', group: 'Diagnosis & Validasi', icon: HeartPulse, tileBg: 'bg-[#BBF7D0]' },
@@ -50,11 +55,10 @@ export const NAV_ITEMS: NavItemDef[] = [
   { id: 'M13', label: 'Pengaturan', shortLabel: 'Atur', group: 'Tata Kelola', icon: Settings, tileBg: 'bg-[#F3F4F6]' },
 ];
 
-const MOBILE_BOTTOM_TABS: MenuId[] = ['M02', 'M04', 'M07', 'M09', 'M11'];
-
 interface AppShellProps {
   session: UserSession;
   activeMenu: MenuId;
+  dashboardUnlocked: boolean;
   pendingAlertCount?: number;
   alertSummary?: string;
   onSelectMenu: (menu: MenuId) => void;
@@ -65,65 +69,108 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   session,
   activeMenu,
+  dashboardUnlocked,
   pendingAlertCount = 2,
   alertSummary = 'TK Harapan Bunda (P2 • 75 hari) & 1 eskalasi P0 memerlukan perhatian.',
   onSelectMenu,
   onLogout,
   children,
 }) => {
-  const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  // Desktop sticky sidebar defaults to auto-minimized (76px)
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(false);
   const { canInstall, promptInstall } = usePwaInstall();
   const roleMeta = ROLE_METADATA[session.role];
 
-  const renderSidebarLinks = (closeOnSelect: boolean) => (
-    <nav className="flex-1 space-y-4 overflow-y-auto px-3 py-3" aria-label="Navigasi Utama">
+  // Strict per-role menu filtering (unauthorized pages are completely hidden)
+  const allowedMenus = ROLE_ALLOWED_MENUS[session.role];
+  const visibleNavItems = NAV_ITEMS.filter((item) => allowedMenus.includes(item.id));
+  const canOpenPriority = allowedMenus.includes('M07');
+  const canOpenValidation = allowedMenus.includes('M06');
+
+  const handleDesktopSelect = (id: MenuId) => {
+    onSelectMenu(id);
+    if (!sidebarPinned) {
+      setSidebarExpanded(false);
+    }
+  };
+
+  const renderDesktopSidebarLinks = (isCollapsed: boolean) => (
+    <nav
+      className={`flex-1 space-y-3.5 overflow-y-auto py-3 ${isCollapsed ? 'px-1.5' : 'px-2.5'}`}
+      aria-label="Navigasi Utama"
+    >
       {(['Utama', 'Diagnosis & Validasi', 'Bina & Tindak Lanjut', 'Tata Kelola'] as const).map(
-        (group) => (
-          <div key={group}>
-            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#111827]/60">
-              {group}
-            </p>
-            <div className="space-y-1">
-              {NAV_ITEMS.filter((item) => item.group === group).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeMenu === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectMenu(item.id);
-                      if (closeOnSelect) setDrawerOpen(false);
-                    }}
-                    className={`relative flex w-full items-center gap-2.5 rounded-full px-3.5 py-2.5 text-left text-xs transition-colors ${
-                      isActive
-                        ? 'font-extrabold text-[#111827]'
-                        : 'font-semibold text-[#111827]/75 hover:bg-white/55 hover:text-[#111827]'
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId={closeOnSelect ? 'mobile-nav-pill' : 'desktop-nav-pill'}
-                        transition={SPRING_SNAPPY}
-                        className="absolute inset-0 rounded-full bg-white shadow-soft"
-                      />
-                    )}
-                    <Icon className="relative z-10 h-4 w-4 shrink-0" />
-                    <span className="relative z-10 truncate">{item.label}</span>
-                    <span
-                      className={`relative z-10 ml-auto font-mono text-[10px] ${
-                        isActive ? 'font-bold text-[#111827]' : 'text-[#111827]/50'
+        (group) => {
+          const groupItems = visibleNavItems.filter((item) => item.group === group);
+          if (groupItems.length === 0) return null;
+          return (
+            <div key={group}>
+              {!isCollapsed && (
+                <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-wider text-[#111827]/60">
+                  {group}
+                </p>
+              )}
+              <div className="space-y-1">
+                {groupItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeMenu === item.id;
+                  const isLockedDashboard = item.id === 'M02' && !dashboardUnlocked;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      title={
+                        isLockedDashboard
+                          ? 'Selesaikan aktivitas utama terlebih dahulu untuk membuka Peta Mutu'
+                          : isCollapsed
+                          ? item.label
+                          : undefined
+                      }
+                      aria-label={item.label}
+                      onClick={() => handleDesktopSelect(item.id)}
+                      className={`relative flex w-full items-center rounded-full text-left text-xs transition-colors ${
+                        isCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-3.5 py-2.5'
+                      } ${
+                        isLockedDashboard
+                          ? 'cursor-not-allowed font-semibold text-[#111827]/40 hover:bg-white/30'
+                          : isActive
+                          ? 'font-extrabold text-[#111827]'
+                          : 'font-semibold text-[#111827]/75 hover:bg-white/60 hover:text-[#111827]'
                       }`}
                     >
-                      {item.id}
-                    </span>
-                  </button>
-                );
-              })}
+                      {isActive && !isLockedDashboard && (
+                        <motion.span
+                          layoutId="desktop-nav-pill"
+                          transition={SPRING_SNAPPY}
+                          className="absolute inset-0 rounded-full bg-white shadow-soft"
+                        />
+                      )}
+                      {isLockedDashboard ? (
+                        <Lock className="relative z-10 h-4 w-4 shrink-0" />
+                      ) : (
+                        <Icon className="relative z-10 h-4 w-4 shrink-0" />
+                      )}
+                      {!isCollapsed && (
+                        <>
+                          <span className="relative z-10 truncate">{item.label}</span>
+                          <span
+                            className={`relative z-10 ml-auto font-mono text-[10px] ${
+                              isActive ? 'font-bold text-[#111827]' : 'text-[#111827]/50'
+                            }`}
+                          >
+                            {isLockedDashboard ? 'KUNCI' : item.id === 'M00' ? 'HUB' : item.id}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        )
+          );
+        }
       )}
     </nav>
   );
@@ -137,174 +184,193 @@ export const AppShell: React.FC<AppShellProps> = ({
     .toUpperCase();
 
   return (
-    <div className="flex min-h-screen bg-[#F7F8FC]">
-      {/* Stitch Pastel Lavender-to-Pink Sidebar (w-64) */}
-      <aside className="no-print stitch-sidebar-gradient hidden w-64 shrink-0 flex-col border-r border-[#E5E7EB] p-3.5 lg:flex">
-        <div className="rounded-2xl bg-white p-3 shadow-soft">
-          <BrandLogo />
+    <div className="flex min-h-screen items-start bg-[#F7F8FC]">
+      {/* Desktop-Only Sticky Auto-Minimize Stitch Pastel Sidebar (hidden on mobile for task focus) */}
+      <aside
+        onMouseEnter={() => {
+          if (!sidebarPinned) setSidebarExpanded(true);
+        }}
+        onMouseLeave={() => {
+          if (!sidebarPinned) setSidebarExpanded(false);
+        }}
+        className={`no-print stitch-sidebar-gradient sticky top-0 z-40 hidden h-screen shrink-0 flex-col border-r border-[#E5E7EB] p-3 transition-[width] duration-300 ease-out lg:flex ${
+          sidebarExpanded ? 'w-64' : 'w-[76px]'
+        }`}
+      >
+        <div
+          className={`flex items-center rounded-2xl bg-white shadow-soft ${
+            sidebarExpanded ? 'justify-between p-2.5' : 'flex-col gap-2 p-2'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => handleDesktopSelect('M00')}
+            title="Beranda Aktivitas"
+            className="focus:outline-none"
+          >
+            <BrandLogo compact={!sidebarExpanded} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !sidebarPinned;
+              setSidebarPinned(next);
+              setSidebarExpanded(next);
+            }}
+            title={sidebarPinned ? 'Kecilkan sidebar otomatis' : 'Sematkan sidebar terbuka'}
+            aria-label={sidebarPinned ? 'Kecilkan sidebar' : 'Perluas sidebar'}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F7F8FC] text-[#111827] transition-colors hover:bg-[#EDE9FE]"
+          >
+            {sidebarExpanded ? (
+              <PanelLeftClose className="h-4 w-4" />
+            ) : (
+              <PanelLeftOpen className="h-4 w-4" />
+            )}
+          </button>
         </div>
-        {renderSidebarLinks(false)}
+
+        {renderDesktopSidebarLinks(!sidebarExpanded)}
+
         <div className="mt-2 space-y-2 border-t border-[#111827]/10 pt-3">
           {canInstall && (
             <motion.button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
               onClick={() => void promptInstall()}
-              className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#BBF7D0] px-3 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#A7F3D0]"
+              title="Pasang Aplikasi (PWA)"
+              className={`flex w-full items-center justify-center gap-1.5 rounded-full bg-[#BBF7D0] text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#A7F3D0] ${
+                sidebarExpanded ? 'px-3 py-2' : 'mx-auto h-10 w-10 p-0'
+              }`}
             >
-              <Download className="h-3.5 w-3.5" />
-              Pasang Aplikasi (PWA)
+              <Download className="h-4 w-4 shrink-0" />
+              {sidebarExpanded && <span>Pasang Aplikasi</span>}
             </motion.button>
           )}
-          <div className="rounded-2xl bg-white/85 p-3 shadow-soft backdrop-blur-sm">
-            <p className="truncate text-xs font-extrabold text-[#111827]">{session.full_name}</p>
-            <p className="mt-0.5 text-[11px] font-semibold text-[#6B7280]">{roleMeta.label}</p>
+
+          {sidebarExpanded ? (
+            <div className="rounded-2xl bg-white/85 p-3 shadow-soft backdrop-blur-sm">
+              <p className="truncate text-xs font-extrabold text-[#111827]">{session.full_name}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[#6B7280]">{roleMeta.label}</p>
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={onLogout}
+                className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1F2937]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Ganti Akun / Keluar
+              </motion.button>
+            </div>
+          ) : (
             <motion.button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.94 }}
               onClick={onLogout}
-              className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-3 py-1.5 text-xs font-bold text-white transition-colors hover:bg-[#1F2937]"
+              title={`Keluar (${session.full_name})`}
+              aria-label="Ganti Akun atau Keluar"
+              className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-[#111827] text-white shadow-soft hover:bg-[#1F2937]"
             >
-              <LogOut className="h-3.5 w-3.5" />
-              Ganti Akun / Keluar
+              <LogOut className="h-4 w-4" />
             </motion.button>
-          </div>
+          )}
         </div>
       </aside>
 
-      {/* Mobile Slide-Over Menu Drawer */}
-      <AnimatePresence>
-        {drawerOpen && (
-          <div className="no-print fixed inset-0 z-50 flex lg:hidden">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-[#111827]/40 backdrop-blur-sm"
-              onClick={() => setDrawerOpen(false)}
-            />
-            <motion.div
-              initial={{ x: -290 }}
-              animate={{ x: 0 }}
-              exit={{ x: -290 }}
-              transition={{ duration: 0.28, ease: EASE_PREMIUM }}
-              className="stitch-sidebar-gradient relative z-10 flex w-72 max-w-[85vw] flex-col p-3.5 shadow-floating"
-            >
-              <div className="flex items-center justify-between">
-                <div className="rounded-2xl bg-white p-2 shadow-soft">
-                  <BrandLogo />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  aria-label="Tutup menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111827] shadow-soft"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {renderSidebarLinks(true)}
-              <div className="space-y-2 border-t border-[#111827]/10 pt-3">
-                {canInstall && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDrawerOpen(false);
-                      void promptInstall();
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#BBF7D0] px-4 py-2 text-xs font-extrabold text-[#111827]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Pasang Aplikasi (PWA)
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onLogout();
-                  }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Ganti Akun / Keluar
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
-
       {/* Right Main Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Stitch Frosted Pastel Top Navbar (flush at top-0, zero simulation banner) */}
+      <div className="flex min-h-screen min-w-0 flex-1 flex-col">
+        {/* Clean Minimal Focused Top Header (no mobile hamburger, no mobile bottom navbar) */}
         <header className="no-print sticky top-0 z-30 border-b border-white/70 bg-[#EDE9FE]/75 px-4 py-3 backdrop-blur-md lg:px-8">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.92 }}
-                onClick={() => setDrawerOpen(true)}
-                aria-label="Buka menu lengkap"
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111827] shadow-soft lg:hidden"
-              >
-                <Menu className="h-5 w-5" />
-              </motion.button>
-
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#111827] font-mono text-xs font-extrabold text-[#FDE68A] shadow-soft">
-                {initials}
-              </div>
-              <div>
-                <p className="text-sm font-extrabold leading-tight text-[#111827]">
-                  Halo, {session.full_name.split(',')[0]}
-                </p>
-                <p className="text-xs font-medium text-[#111827]/70">
-                  {roleMeta.label} • {session.assigned_districts.slice(0, 2).join(', ') || 'Surabaya'}
-                </p>
-              </div>
+            <div className="flex items-center gap-2.5">
+              {activeMenu !== 'M00' ? (
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => onSelectMenu('M00')}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Aktivitas</span>
+                </motion.button>
+              ) : (
+                <div className="flex items-center gap-2.5">
+                  <div className="lg:hidden">
+                    <BrandLogo compact />
+                  </div>
+                  <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 border-white bg-[#111827] font-mono text-xs font-extrabold text-[#FDE68A] shadow-soft lg:flex">
+                    {initials}
+                  </div>
+                  <div>
+                    <p className="text-sm font-extrabold leading-tight text-[#111827]">
+                      Halo, {session.full_name.split(',')[0]}
+                    </p>
+                    <p className="text-xs font-medium text-[#111827]/70">
+                      {roleMeta.label} • {session.assigned_districts.slice(0, 2).join(', ') || 'Surabaya'}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="relative flex items-center gap-2.5">
+            <div className="relative flex items-center gap-2">
               {canInstall && (
                 <motion.button
                   type="button"
                   whileHover={{ scale: 1.04 }}
                   whileTap={{ scale: 0.96 }}
                   onClick={() => void promptInstall()}
-                  className="hidden items-center gap-1.5 rounded-full bg-[#BBF7D0] px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft sm:inline-flex"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#BBF7D0] px-3 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Pasang
+                  <span className="hidden sm:inline">Pasang</span>
                 </motion.button>
               )}
 
-              {/* Stitch Butter Yellow Priority Pill */}
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={() => onSelectMenu('M07')}
-                className="inline-flex items-center gap-1 rounded-full bg-[#FDE68A] px-3 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft tabular-nums"
-              >
-                <Flame className="h-3.5 w-3.5 fill-[#111827] text-[#111827]" />
-                <span>P2</span>
-              </motion.button>
+              {/* Priority Pill — only shown to roles allowed to open M07 */}
+              {canOpenPriority && (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.05 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => onSelectMenu('M07')}
+                  className="inline-flex items-center gap-1 rounded-full bg-[#FDE68A] px-3 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft tabular-nums"
+                >
+                  <Flame className="h-3.5 w-3.5 fill-[#111827] text-[#111827]" />
+                  <span>P2</span>
+                </motion.button>
+              )}
 
-              {/* Interactive Notification Bell */}
+              {/* Notification Bell — shown to roles with validation/priority tasks */}
+              {(canOpenPriority || canOpenValidation) && (
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.06 }}
+                  whileTap={{ scale: 0.93 }}
+                  onClick={() => setNotifOpen((v) => !v)}
+                  aria-label="Notifikasi Mutu"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#111827] shadow-soft"
+                >
+                  <Bell className="h-4 w-4" />
+                  {pendingAlertCount > 0 && (
+                    <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#EF4444] ring-2 ring-white" />
+                  )}
+                </motion.button>
+              )}
+
+              {/* Mobile Quick Logout Button (since mobile has no sidebar/drawer) */}
               <motion.button
                 type="button"
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.93 }}
-                onClick={() => setNotifOpen((v) => !v)}
-                aria-label="Notifikasi Mutu"
-                className="relative flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#111827] shadow-soft"
+                whileTap={{ scale: 0.94 }}
+                onClick={onLogout}
+                title="Ganti Akun / Keluar"
+                aria-label="Ganti Akun atau Keluar"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#111827] text-white shadow-soft lg:hidden"
               >
-                <Bell className="h-4 w-4" />
-                {pendingAlertCount > 0 && (
-                  <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-[#EF4444] ring-2 ring-white" />
-                )}
+                <LogOut className="h-4 w-4" />
               </motion.button>
 
               <AnimatePresence>
@@ -334,26 +400,30 @@ export const AppShell: React.FC<AppShellProps> = ({
                       </button>
                     </div>
                     <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotifOpen(false);
-                          onSelectMenu('M06');
-                        }}
-                        className="flex-1 rounded-full bg-[#EDE9FE] py-1.5 text-[11px] font-bold text-[#111827]"
-                      >
-                        Validasi (M06)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotifOpen(false);
-                          onSelectMenu('M07');
-                        }}
-                        className="flex-1 rounded-full bg-[#111827] py-1.5 text-[11px] font-bold text-white"
-                      >
-                        Antrean (M07)
-                      </button>
+                      {canOpenValidation && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            onSelectMenu('M06');
+                          }}
+                          className="flex-1 rounded-full bg-[#EDE9FE] py-1.5 text-[11px] font-bold text-[#111827]"
+                        >
+                          Validasi (M06)
+                        </button>
+                      )}
+                      {canOpenPriority && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            onSelectMenu('M07');
+                          }}
+                          className="flex-1 rounded-full bg-[#111827] py-1.5 text-[11px] font-bold text-white"
+                        >
+                          Antrean (M07)
+                        </button>
+                      )}
                     </div>
                   </motion.div>
                 )}
@@ -362,43 +432,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-28 lg:px-8 lg:pb-10">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-10 lg:px-8">
           {children}
         </main>
-
-        {/* Mobile Floating Obsidian Pill Dock */}
-        <nav
-          aria-label="Navigasi Cepat Mobile"
-          className="no-print fixed bottom-4 left-1/2 z-30 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 rounded-full bg-[#111827]/95 p-1.5 shadow-floating backdrop-blur-md lg:hidden"
-        >
-          <div className="grid grid-cols-5 gap-1">
-            {MOBILE_BOTTOM_TABS.map((id) => {
-              const item = NAV_ITEMS.find((n) => n.id === id)!;
-              const Icon = item.icon;
-              const active = activeMenu === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onSelectMenu(id)}
-                  className={`relative flex flex-col items-center justify-center rounded-full py-2 text-[10px] font-bold transition-colors ${
-                    active ? 'text-[#111827]' : 'text-white/75 hover:text-white'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="mobile-dock-pill"
-                      transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-full bg-[#D8D0FF]"
-                    />
-                  )}
-                  <Icon className="relative z-10 mb-0.5 h-4 w-4" />
-                  <span className="relative z-10 truncate">{item.shortLabel}</span>
-                </button>
-              );
-            })}
-          </div>
-        </nav>
       </div>
     </div>
   );

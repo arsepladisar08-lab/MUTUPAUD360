@@ -1,10 +1,17 @@
 import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig } from 'framer-motion';
 import { AppShell } from './components/AppShell';
+import {
+  GUIDED_FLOWS,
+  GuidedFlowFooter,
+  GuidedFlowHeader,
+  type GuidedFlowId,
+} from './components/GuidedFlowBar';
 import { PageTransition } from './components/MotionPrimitives';
 import { SonnerToast } from './components/SonnerToast';
 import { StepUpPinModal } from './components/StepUpPinModal';
 import { createDemoSessionForRole } from './data/srsMasterData';
+import { isMenuAllowedForRole, ROLE_PRIMARY_GOAL_LABEL } from './lib/roleAccess';
 import {
   callGasApi,
   getStoredSession,
@@ -27,6 +34,9 @@ import {
   type UserSession,
 } from './types/mutu';
 
+const WelcomeHubPage = React.lazy(() =>
+  import('./pages/WelcomeHubPage').then((m) => ({ default: m.WelcomeHubPage }))
+);
 const LoginPage = React.lazy(() =>
   import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
@@ -87,11 +97,20 @@ export const App: React.FC = () => {
   const [activeMenu, setActiveMenu] = useState<MenuId>(() => {
     if (typeof window !== 'undefined') {
       const m = new URLSearchParams(window.location.search).get('menu');
-      if (m && /^M(0[1-9]|1[0-3])$/.test(m)) return m as MenuId;
+      if (m && /^M(0[0-9]|1[0-3])$/.test(m)) return m as MenuId;
     }
-    return 'M02';
+    return 'M00';
   });
   const [selectedAuditId, setSelectedAuditId] = useState<string>('AUD-DUMMY-001');
+  const [guidedFlow, setGuidedFlow] = useState<GuidedFlowId | null>(null);
+  const [unlockedRoles, setUnlockedRoles] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = localStorage.getItem('mutu360_unlocked_roles_v1');
+      return raw ? (JSON.parse(raw) as Record<string, boolean>) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [schools, setSchools] = useState<SchoolRecord[]>([]);
@@ -181,7 +200,8 @@ export const App: React.FC = () => {
     const res = await callGasApi<{ session: UserSession }>('auth.login', payload);
     if (isGasSuccess(res)) {
       setSession(res.data.session);
-      setActiveMenu('M02');
+      setGuidedFlow(null);
+      setActiveMenu('M00');
       pushToast('success', 'Berhasil Masuk', `Sesi aktif sebagai ${res.data.session.full_name}`);
     } else {
       pushToast('error', 'Gagal Masuk', res.error?.message);
@@ -191,8 +211,58 @@ export const App: React.FC = () => {
   const handleLogout = async () => {
     await callGasApi('auth.logout');
     setSession(null);
+    setGuidedFlow(null);
     setActiveMenu('M01');
   };
+
+  const dashboardUnlocked = session ? Boolean(unlockedRoles[session.role]) : false;
+
+  const markPrimaryActivityComplete = useCallback(
+    (role: RoleCode, notify = true) => {
+      setUnlockedRoles((prev) => {
+        if (prev[role]) return prev;
+        const next = { ...prev, [role]: true };
+        try {
+          localStorage.setItem('mutu360_unlocked_roles_v1', JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        if (notify) {
+          pushToast('success', 'Peta Mutu (Dashboard) Terbuka', 'Aktivitas utama peran Anda telah selesai.');
+        }
+        return next;
+      });
+    },
+    [pushToast]
+  );
+
+  const safeNavigate = useCallback(
+    (menu: MenuId) => {
+      if (!session) return;
+      if (!isMenuAllowedForRole(session.role, menu, dashboardUnlocked)) {
+        if (menu === 'M02' && !dashboardUnlocked) {
+          pushToast('info', 'Dashboard Belum Terbuka', ROLE_PRIMARY_GOAL_LABEL[session.role]);
+        } else {
+          pushToast('error', 'Akses Dibatasi Peran', `Halaman ${menu} tidak tersedia untuk peran ${session.role}.`);
+        }
+        setActiveMenu('M00');
+        return;
+      }
+      if (menu === 'M00') setGuidedFlow(null);
+      if (session.role === 'PIMPINAN' && (menu === 'M11' || menu === 'M12')) {
+        markPrimaryActivityComplete('PIMPINAN', true);
+      }
+      setActiveMenu(menu);
+    },
+    [session, dashboardUnlocked, pushToast, markPrimaryActivityComplete]
+  );
+
+  // Ensure current menu stays allowed if role changes or URL shortcut points to locked page
+  useEffect(() => {
+    if (session && activeMenu !== 'M01' && !isMenuAllowedForRole(session.role, activeMenu, dashboardUnlocked)) {
+      setActiveMenu('M00');
+    }
+  }, [session, activeMenu, dashboardUnlocked]);
 
   const pendingAlerts =
     audits.filter((a) => a.status === 'MENUNGGU_VALIDASI' || a.priority_level === 'P0').length;
@@ -214,20 +284,54 @@ export const App: React.FC = () => {
           <AppShell
             session={session}
             activeMenu={activeMenu}
+            dashboardUnlocked={dashboardUnlocked}
             pendingAlertCount={pendingAlerts}
-            onSelectMenu={setActiveMenu}
+            onSelectMenu={safeNavigate}
             onLogout={handleLogout}
           >
             <Suspense fallback={<div className="rounded-[26px] bg-white p-8 text-center text-xs text-[#6B7280] shadow-soft">Memuat modul...</div>}>
               <AnimatePresence mode="wait">
                 <PageTransition pageKey={activeMenu}>
+                  {guidedFlow && activeMenu !== 'M00' && (
+                    <GuidedFlowHeader
+                      flowId={guidedFlow}
+                      activeMenu={activeMenu}
+                      activeSchoolName={audits.find((a) => a.audit_id === selectedAuditId)?.school_name}
+                      onJumpStep={setActiveMenu}
+                      onExitFlow={() => {
+                        setGuidedFlow(null);
+                        setActiveMenu('M00');
+                      }}
+                    />
+                  )}
+
+                  {activeMenu === 'M00' && (
+                    <WelcomeHubPage
+                      session={session}
+                      summary={summary}
+                      audits={audits}
+                      actions={actions}
+                      selectedAuditId={selectedAuditId}
+                      dashboardUnlocked={dashboardUnlocked}
+                      onSelectAudit={setSelectedAuditId}
+                      onStartGuidedFlow={(flowId) => {
+                        setGuidedFlow(flowId);
+                        setActiveMenu(GUIDED_FLOWS[flowId].steps[0].menu);
+                      }}
+                      onNavigate={(menu) => {
+                        setGuidedFlow(null);
+                        safeNavigate(menu);
+                      }}
+                    />
+                  )}
+
                   {activeMenu === 'M02' && (
                     <DashboardPage
                       session={session}
                       summary={summary}
                       audits={audits}
                       actions={actions}
-                      onNavigate={setActiveMenu}
+                      onNavigate={safeNavigate}
                     />
                   )}
 
@@ -239,6 +343,7 @@ export const App: React.FC = () => {
                         const res = await callGasApi('schools.create', payload as Record<string, unknown>);
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Satuan TK Ditambahkan');
+                          markPrimaryActivityComplete(session.role);
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Menambah TK', res.error?.message);
@@ -248,6 +353,7 @@ export const App: React.FC = () => {
                         const res = await callGasApi('schools.update', payload as Record<string, unknown>);
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Profil TK Diperbarui');
+                          markPrimaryActivityComplete(session.role);
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Memperbarui Profil', res.error?.message);
@@ -273,6 +379,7 @@ export const App: React.FC = () => {
                         const res = await callGasApi('audits.saveDraft', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Draft Tersimpan', 'Draft tidak menerbitkan prioritas sebelum divalidasi Pengawas.');
+                          markPrimaryActivityComplete(session.role);
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Menyimpan Draft', res.error?.message);
@@ -282,6 +389,7 @@ export const App: React.FC = () => {
                         const res = await callGasApi('audits.submitValidation', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Diajukan ke Validasi (M06)');
+                          markPrimaryActivityComplete(session.role);
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Mengajukan Validasi', res.error?.message);
@@ -483,6 +591,7 @@ export const App: React.FC = () => {
                         const res = await callGasApi('reports.export', { format });
                         if (isGasSuccess(res)) {
                           pushToast('success', `Ekspor ${format} Tercatat`, 'Dilengkapi metadata periode & versi rumus SRS DISPENDIK-02-v1.0.');
+                          markPrimaryActivityComplete(session.role);
                         } else {
                           pushToast('error', 'Ekspor Ditolak', res.error?.message);
                         }
@@ -527,6 +636,19 @@ export const App: React.FC = () => {
                             }
                           },
                         });
+                      }}
+                    />
+                  )}
+                  {guidedFlow && activeMenu !== 'M00' && (
+                    <GuidedFlowFooter
+                      flowId={guidedFlow}
+                      activeMenu={activeMenu}
+                      onJumpStep={setActiveMenu}
+                      onFinishFlow={() => {
+                        setGuidedFlow(null);
+                        markPrimaryActivityComplete(session.role, false);
+                        setActiveMenu('M02');
+                        pushToast('success', 'Alur Aktivitas Selesai', 'Peta Mutu (Dashboard) kini terbuka.');
                       }}
                     />
                   )}

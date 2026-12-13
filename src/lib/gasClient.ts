@@ -493,11 +493,18 @@ function handleSimulatedAction<T>(
       });
       if (!check.allowed) return simErr('FORBIDDEN', check.reason ?? 'Akses ditolak.');
 
+      const wasValid = target.status === 'VALID' && action !== 'audits.computePreview';
       const merged: AuditRecord = evaluateAuditSnapshot({
         ...target,
+        audit_origin: activeSession.role === 'KEPALA_TK' ? 'SELF_ASSESSMENT' : 'SUPERVISOR_AUDIT',
+        config_version_id: target.config_version_id ?? 'DISPENDIK-02-v1.0',
+        validated_by: wasValid ? undefined : target.validated_by,
+        validated_at: wasValid ? undefined : target.validated_at,
         q_scores: (payload.q_scores as Record<string, 0 | 1 | 2 | 3 | null>) ?? target.q_scores,
         h_scores: (payload.h_scores as Record<string, 0 | 1 | 2 | 3 | null>) ?? target.h_scores,
-        e_scores: (payload.e_scores as Record<string, 0 | 1 | 2 | 3 | null>) ?? target.e_scores,
+        e_scores: payload.e_scores
+          ? { ...target.e_scores, ...(payload.e_scores as Record<string, 0 | 1 | 2 | 3 | null>) }
+          : target.e_scores,
         notes: String(payload.notes ?? target.notes),
         status:
           action === 'audits.submitValidation'
@@ -510,7 +517,10 @@ function handleSimulatedAction<T>(
 
       if (action !== 'audits.computePreview') {
         simStore.audits[idx] = merged;
-        appendSimLog(action, 'audit_headers', auditId, 'SUCCESS', `Status audit: ${merged.status}`);
+        if (wasValid) {
+          appendSimLog('audits.invalidate', 'audit_headers', auditId, 'SUCCESS', 'Perubahan skor membatalkan validasi sebelumnya (wajib validasi ulang).');
+        }
+        appendSimLog(action, 'audit_headers', auditId, 'SUCCESS', `Status audit: ${merged.status} (${merged.audit_origin})`);
       }
       return simOk({ audit: merged } as unknown as T);
     }
