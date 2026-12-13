@@ -89,7 +89,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DC2626] bg-[#FEF2F2] px-4 py-2 text-xs font-bold text-[#991B1B]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
-                  Bersihkan Data Uji (PIN)
+                  Hapus Data Contoh (Perlu Kode Pengesahan)
                 </motion.button>
               </div>
             )}

@@ -312,8 +312,19 @@ function handleSimulatedAction<T>(
 
   switch (action) {
     case 'auth.login': {
-      const role = (payload.role as RoleCode) || 'PENGAWAS';
+      const email = String(payload.email || payload.username || '').trim().toLowerCase();
+      const emailToRole: Record<string, RoleCode> = {
+        'admin@dispendik.surabaya.go.id': 'ADMIN_DISPENDIK',
+        'koordinator@dispendik.surabaya.go.id': 'KOORDINATOR',
+        'pengawas@dispendik.surabaya.go.id': 'PENGAWAS',
+        'kepala.tk@harapanbunda.sch.id': 'KEPALA_TK',
+        'pimpinan@dispendik.surabaya.go.id': 'PIMPINAN',
+      };
+      const role = (payload.role as RoleCode) || emailToRole[email] || 'PENGAWAS';
       const session = createDemoSessionForRole(role);
+      if (email) {
+        session.username = email;
+      }
       simStore.session = session;
       setStoredSession(session);
       appendSimLog('auth.login', 'sessions', session.user_id, 'SUCCESS', `Masuk sebagai ${role}`);
@@ -329,9 +340,10 @@ function handleSimulatedAction<T>(
     case 'auth.verifyPin': {
       const pin = String(payload.pin || '');
       if (pin === '3602026' || pin === '123456') {
-        return simOk({ verified: true, pin_token: `PIN-${generateIdemKey()}` } as unknown as T);
+        const token = `PIN-${generateIdemKey()}`;
+        return simOk({ verified: true, pin_token: token, stepUpToken: token } as unknown as T);
       }
-      return simErr('INVALID_PIN', 'PIN otorisasi tidak valid. (Demo PIN: 3602026)');
+      return simErr('INVALID_PIN', 'Kode pengesahan tidak valid. Periksa kembali 6 angka kode Anda.');
     }
     case 'demo.switchRole': {
       if (!IS_DEMO_MODE) {
@@ -729,7 +741,16 @@ function handleSimulatedAction<T>(
     }
     case 'file.upload': {
       if (!activeSession || !['PENGAWAS', 'KEPALA_TK'].includes(activeSession.role)) {
-        return simErr('FORBIDDEN', 'Hanya PENGAWAS atau KEPALA_TK yang dapat mengunggah bukti.');
+        return simErr('FORBIDDEN', 'Hanya Pengawas atau Kepala TK yang dapat mengunggah bukti.');
+      }
+      if (!payload.ticket) {
+        return simErr('VALIDATION_ERROR', 'Tiket unggah belum diterbitkan. Ulangi proses unggah.');
+      }
+      if (!payload.is_anonymized_confirmed && !payload.pii_checked) {
+        return simErr('VALIDATION_ERROR', 'Wajib memastikan berkas tidak memuat data pribadi anak.');
+      }
+      if (!payload.base64_data) {
+        return simErr('VALIDATION_ERROR', 'Isi berkas kosong. Pilih ulang berkas bukti.');
       }
       const evd: EvidenceFileRecord = {
         file_id: `EVD-${generateIdemKey().slice(0, 8)}`,
@@ -799,7 +820,7 @@ function handleSimulatedAction<T>(
       if (!activeSession || !['ADMIN_DISPENDIK', 'PIMPINAN'].includes(activeSession.role)) {
         return simErr('FORBIDDEN', 'Log audit hanya dapat dilihat oleh ADMIN_DISPENDIK atau PIMPINAN.');
       }
-      return simOk({ items: simStore.logs } as unknown as T);
+      return simOk({ items: simStore.logs , evidences: simStore.evidences } as unknown as T);
     }
     case 'admin.purgeSeed': {
       if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
@@ -876,6 +897,39 @@ export async function callGasApi<T = unknown>(
     if (!isReadAction && parsed.status === 'success') {
       clearReadCache();
     }
+    if (action === 'auth.login' && parsed.status === 'success' && parsed.data) {
+      const raw = parsed.data as Record<string, unknown>;
+      if (!raw.session && raw.token) {
+        const normalizedSession: UserSession = {
+          user_id: String(raw.user_id || raw.sub || 'USR-LIVE'),
+          username: String(raw.email || payload.email || ''),
+          full_name: String(raw.full_name || raw.name || raw.email || 'Pengguna'),
+          role: (raw.role as RoleCode) || 'PENGAWAS',
+          assigned_districts: Array.isArray(raw.assigned_districts)
+            ? (raw.assigned_districts as string[])
+            : raw.district_id
+              ? [String(raw.district_id)]
+              : [],
+          assigned_schools: Array.isArray(raw.assigned_schools)
+            ? (raw.assigned_schools as string[])
+            : raw.school_id
+              ? [String(raw.school_id)]
+              : [],
+          token: String(raw.token),
+          expires_at: String(raw.expires_at || new Date(Date.now() + 7200_000).toISOString()),
+          is_demo_session: false,
+        };
+        setStoredSession(normalizedSession);
+        return { ...parsed, data: { session: normalizedSession } as unknown as T };
+      }
+    }
+    if (action === 'auth.verifyPin' && parsed.status === 'success' && parsed.data) {
+      const raw = parsed.data as Record<string, unknown>;
+      const tok = String(raw.stepUpToken || raw.pin_token || '');
+      if (tok) {
+        return { ...parsed, data: { verified: true, pin_token: tok, stepUpToken: tok } as unknown as T };
+      }
+    }
     return parsed;
   } catch (err) {
     const isAbort = err instanceof Error && err.name === 'AbortError';
@@ -891,4 +945,38 @@ export async function callGasApi<T = unknown>(
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+export async function uploadPrivateEvidence(params: {
+  school_id: string;
+  audit_id?: string;
+  action_id?: string;
+  file_name: string;
+  mime_type: string;
+  size_kb: number;
+  base64_data: string;
+  pii_checked: boolean;
+}): Promise<GasResponseEnvelope<{ file?: EvidenceFileRecord; file_id?: string; file_url?: string }>> {
+  const ticketRes = await callGasApi<{ ticket: string }>('file.ticket', {
+    entity: params.action_id ? 'aksi_tindak_lanjut' : 'audit_bukti',
+    entityId: params.action_id || params.audit_id || params.school_id,
+  });
+  if (ticketRes.status !== 'success' || !ticketRes.data?.ticket) {
+    return {
+      status: 'error',
+      error: ticketRes.error ?? { code: 'TICKET_ERROR', message: 'Gagal menerbitkan tiket unggah.' },
+    };
+  }
+  return callGasApi<{ file?: EvidenceFileRecord; file_id?: string; file_url?: string }>('file.upload', {
+    ticket: ticketRes.data.ticket,
+    school_id: params.school_id,
+    audit_id: params.audit_id,
+    action_id: params.action_id,
+    file_name: params.file_name,
+    mime_type: params.mime_type,
+    size_kb: params.size_kb,
+    base64_data: params.base64_data,
+    is_anonymized_confirmed: params.pii_checked,
+    pii_checked: params.pii_checked,
+  });
 }

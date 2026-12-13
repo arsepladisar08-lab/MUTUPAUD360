@@ -80,7 +80,7 @@ export const WelcomeHubPage: React.FC<WelcomeHubPageProps> = ({
 
   const dashboardCard: IntentCard = {
     id: 'role-dashboard',
-    title: 'Peta Mutu (Dashboard)',
+    title: 'Ringkasan Mutu',
     description: dashboardUnlocked
       ? 'Aktivitas utama selesai! Buka Peta Mutu untuk memantau IKM, IKL, distribusi prioritas, dan ekuitas wilayah.'
       : ROLE_PRIMARY_GOAL_LABEL[session.role],
@@ -101,7 +101,7 @@ export const WelcomeHubPage: React.FC<WelcomeHubPageProps> = ({
             title: 'Mulai / Lanjutkan Audit TK',
             description:
               'Ikuti alur terpandu 6 tahap dari Data TK, Cek Mutu 16 QPI, Cek Layanan 8 IKL, Validasi, Prioritas Bina, hingga Resep Mutu.',
-            badge: 'Aktivitas Utama • 6 Tahap',
+            badge: '6 langkah',
             ctaLabel: 'Mulai Alur Audit',
             bgClass: 'bg-[#D8D0FF]',
             icon: <Compass className="h-5 w-5" />,
@@ -140,7 +140,7 @@ export const WelcomeHubPage: React.FC<WelcomeHubPageProps> = ({
             title: 'Isi Swa-Penilaian Mutu & Layanan',
             description:
               'Lengkapi draf 16 indikator Cek Mutu (QPI) dan 8 layanan PAUD HI (IKL) sekolah Anda secara bertahap.',
-            badge: 'Aktivitas Utama • 2 Tahap',
+            badge: '2 langkah',
             ctaLabel: 'Mulai Swa-Penilaian',
             bgClass: 'bg-[#D8D0FF]',
             icon: <ClipboardCheck className="h-5 w-5" />,
@@ -284,7 +284,7 @@ export const WelcomeHubPage: React.FC<WelcomeHubPageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-[#BBF7D0] px-4 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Buka Peta Mutu (Dashboard) →
+              Buka Ringkasan Mutu →
             </button>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-bold text-[#6B7280] shadow-soft">

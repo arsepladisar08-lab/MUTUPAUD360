@@ -1,236 +1,158 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import {
-  BookOpen,
-  CalendarClock,
-  ClipboardList,
-  Clock,
-  FileCheck2,
-  Save,
-  Target,
-} from 'lucide-react';
-import {
-  EASE_PREMIUM,
-  PageHeroHeading,
-  SPRING_SNAPPY,
-  StaggerContainer,
-  StaggerItem,
-  StitchBentoStat,
-} from '../components/MotionPrimitives';
+import { CheckCircle2, ClipboardList, Save } from 'lucide-react';
+import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { VerificationBadge } from '../components/PriorityBadge';
-import { PrivateEvidenceUploader } from '../components/PrivateEvidenceUploader';
-import { ACTORS_MASTER } from '../data/srsMasterData';
+import {
+  PrivateEvidenceUploader,
+  type UploadedEvidenceMeta,
+} from '../components/PrivateEvidenceUploader';
+import { calculateCRT } from '../lib/mutuEngine';
+import {
+  formatExecutionStatus,
+  formatPercentId,
+} from '../lib/plainLanguage';
 import type { ActionItemRecord, ExecutionStatus, UserSession } from '../types/mutu';
 
 interface ActionsPageProps {
   session: UserSession;
   actions: ActionItemRecord[];
+  focusSchoolId?: string;
   onUpdateProgress: (payload: {
     action_id: string;
     execution_status: ExecutionStatus;
     evidence_note: string;
     evidence_file_name?: string;
   }) => Promise<void>;
+  onUploadEvidence: (payload: {
+    school_id: string;
+    action_id: string;
+    file_name: string;
+    mime_type: string;
+    size_kb: number;
+    base64_data: string;
+    pii_checked: boolean;
+  }) => Promise<void>;
 }
 
-const EXEC_STATUS_OPTIONS: ExecutionStatus[] = [
+const EXECUTION_STATUSES: ExecutionStatus[] = [
   'draft',
   'disetujui',
   'berjalan',
   'bukti_diajukan',
-  'pemeriksaan',
   'selesai',
-  'revisi',
-];
-
-const WEEKLY_DATA = [
-  { day: 'Sen', pct: 48, label: '2 aksi diperbarui' },
-  { day: 'Sel', pct: 65, label: '3 bukti diunggah' },
-  { day: 'Rab', pct: 82, label: '4 sesi coaching' },
-  { day: 'Kam', pct: 56, label: '2 telaah dokumen' },
-  { day: 'Jum', pct: 92, label: '5 verifikasi aktif' },
-  { day: 'Sab', pct: 34, label: '1 ringkasan mingguan' },
-  { day: 'Min', pct: 24, label: 'Pemantauan pasif' },
 ];
 
 export const ActionsPage: React.FC<ActionsPageProps> = ({
   session,
   actions,
+  focusSchoolId,
   onUpdateProgress,
+  onUploadEvidence,
 }) => {
-  const [selectedId, setSelectedId] = useState(actions[0]?.action_id ?? '');
-  const [selectedDayIdx, setSelectedDayIdx] = useState(4); // Jum default active
-  const selected = actions.find((a) => a.action_id === selectedId) ?? actions[0];
-  const [execStatus, setExecStatus] = useState<ExecutionStatus>(
-    selected?.execution_status ?? 'berjalan'
-  );
-  const [note, setNote] = useState(selected?.evidence_note ?? '');
-  const [fileName, setFileName] = useState(selected?.evidence_file_name ?? '');
+  const orderedActions = useMemo(() => {
+    const copy = [...actions];
+    copy.sort((a, b) => {
+      const aFocus = focusSchoolId && a.school_id === focusSchoolId ? 0 : 1;
+      const bFocus = focusSchoolId && b.school_id === focusSchoolId ? 0 : 1;
+      return aFocus - bFocus;
+    });
+    return copy;
+  }, [actions, focusSchoolId]);
 
-  React.useEffect(() => {
+  const [selectedId, setSelectedId] = useState(orderedActions[0]?.action_id ?? '');
+
+  useEffect(() => {
+    if (focusSchoolId) {
+      const match = orderedActions.find((a) => a.school_id === focusSchoolId);
+      if (match) {
+        setSelectedId(match.action_id);
+        return;
+      }
+    }
+    if (!orderedActions.some((a) => a.action_id === selectedId) && orderedActions[0]) {
+      setSelectedId(orderedActions[0].action_id);
+    }
+  }, [focusSchoolId, orderedActions]);
+
+  const selected = orderedActions.find((a) => a.action_id === selectedId) ?? orderedActions[0];
+  const [status, setStatus] = useState<ExecutionStatus>(selected?.execution_status ?? 'berjalan');
+  const [note, setNote] = useState(selected?.evidence_note ?? '');
+  const [attachedFileName, setAttachedFileName] = useState<string | undefined>(
+    selected?.evidence_file_name
+  );
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
     if (selected) {
-      setExecStatus(selected.execution_status);
-      setNote(selected.evidence_note);
-      setFileName(selected.evidence_file_name ?? '');
+      setStatus(selected.execution_status);
+      setNote(selected.evidence_note ?? '');
+      setAttachedFileName(selected.evidence_file_name);
     }
   }, [selected?.action_id]);
 
-  const canUpdate = session.role === 'KEPALA_TK' || session.role === 'PENGAWAS';
+  const canEdit = session.role === 'KEPALA_TK' || session.role === 'PENGAWAS';
+  const crt = useMemo(() => calculateCRT(actions), [actions]);
+  const submittedOrDoneCount = actions.filter(
+    (a) => a.execution_status === 'bukti_diajukan' || a.execution_status === 'selesai'
+  ).length;
 
-  const avgProgressPercent = useMemo(() => {
-    if (actions.length === 0) return 0;
-    const weights: Record<ExecutionStatus, number> = {
-      draft: 15,
-      disetujui: 30,
-      berjalan: 55,
-      revisi: 45,
-      bukti_diajukan: 78,
-      pemeriksaan: 88,
-      selesai: 100,
-    };
-    const total = actions.reduce((acc, item) => {
-      if (item.verification_status === 'V4') return acc + 100;
-      return acc + (weights[item.execution_status] ?? 40);
-    }, 0);
-    return Math.round(total / actions.length);
-  }, [actions]);
+  const handleEvidenceUpload = async (meta: UploadedEvidenceMeta) => {
+    if (!selected) return;
+    await onUploadEvidence({
+      school_id: selected.school_id,
+      action_id: selected.action_id,
+      file_name: meta.fileName,
+      mime_type: meta.mimeType,
+      size_kb: meta.sizeKb,
+      base64_data: meta.base64Data,
+      pii_checked: meta.piiChecked,
+    });
+    // Do NOT silently change status on upload; let the user confirm with Simpan Kemajuan
+    setAttachedFileName(meta.fileName);
+  };
 
   return (
     <div className="space-y-6">
-      {/* 1:1 with m09_rencana_pembinaan_pastel_desktop */}
       <PageHeroHeading
         prefix="Rencana"
-        highlight="pembinaan"
+        highlight="30 hari"
         highlightClass="bg-[#BBF7D0]"
-        subtitle="Siklus 30 Hari • Status pelaksanaan dipisah tegas dari status verifikasi V0–V5."
-        rightSlot={
-          <span className="rounded-full bg-[#FDE68A] px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
-            {selected?.school_name ?? 'Siklus 30 Hari'}
-          </span>
-        }
+        subtitle="Catat kemajuan pelaksanaan perbaikan di satuan TK dan lampirkan bukti pendukung sebelum diperiksa pengawas."
       />
 
-      {/* Exact 3-Column Pastel Bento Stat Cards from m09_rencana_pembinaan_pastel */}
-      <StaggerContainer className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StaggerItem>
-          <StitchBentoStat
-            label="Indikator QPI"
-            value="16"
-            sublabel="4 dimensi mutu berbobot"
-            bgClass="bg-[#D8D0FF]"
-            icon={<BookOpen className="h-5 w-5" />}
-          />
-        </StaggerItem>
-        <StaggerItem>
-          <StitchBentoStat
-            label="Layanan IKL"
-            value="8"
-            sublabel="PAUD HI agregat anonim"
-            bgClass="bg-[#F3BCEB]"
-            icon={<ClipboardList className="h-5 w-5" />}
-          />
-        </StaggerItem>
-        <StaggerItem>
-          <StitchBentoStat
-            label="Aksi 30 Hari"
-            value={actions.length}
-            sublabel={`${actions.filter((a) => a.verification_status === 'V4').length} terverifikasi V4`}
-            bgClass="bg-[#FDE68A]"
-            icon={<CalendarClock className="h-5 w-5" />}
-          />
-        </StaggerItem>
-      </StaggerContainer>
-
-      {/* Exact Stitch M09 2-Column Analytics: Progres Rata-Rata Slider + Progres Mingguan 7-Day Bar Chart */}
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="flex flex-col justify-between rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-extrabold text-[#6B7280]">Progres rata-rata</p>
-              <p className="mt-1 font-mono text-4xl font-extrabold tracking-tight text-[#111827] tabular-nums">
-                {avgProgressPercent}%
-              </p>
-              <p className="mt-1 text-xs text-[#6B7280]">
-                {actions.filter((a) => a.verification_status === 'V4').length} dari {actions.length}{' '}
-                aksi telah ditutup sah (V4)
-              </p>
-            </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#BBF7D0] text-[#111827] shadow-sm">
-              <Target className="h-5 w-5" />
-            </span>
-          </div>
-
-          <div className="mt-6">
-            <div className="relative h-3.5 w-full rounded-full bg-[#EDE9FE]">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(100, Math.max(8, avgProgressPercent))}%` }}
-                transition={{ duration: 0.85, ease: EASE_PREMIUM }}
-                className="relative h-full rounded-full bg-[#F3BCEB]"
-              >
-                <span className="absolute -right-2 top-1/2 h-5 w-5 -translate-y-1/2 rounded-full border-2 border-[#111827] bg-white shadow-sm" />
-              </motion.div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between font-mono text-[11px] font-bold text-[#6B7280]">
-              <span>0%</span>
-              <span>Target 30 Hari</span>
-              <span>100%</span>
-            </div>
-          </div>
+      {/* Real summary metrics (no static fake chart or made-up progress weights) */}
+      <div className="grid gap-4 sm:grid-cols-3">
+        <div className="stitch-bento-card bg-[#DCFCE7] p-5">
+          <p className="text-xs font-extrabold uppercase text-[#15803D]">Total Rencana Aktif</p>
+          <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+            {actions.length} rencana
+          </p>
+          <p className="mt-1 text-xs text-[#14532D]">
+            {submittedOrDoneCount} rencana sudah mengirim bukti atau selesai
+          </p>
         </div>
-
-        <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-7">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-extrabold text-[#6B7280]">Progres mingguan</p>
-              <p className="mt-1 text-base font-extrabold text-[#111827]">
-                {WEEKLY_DATA[selectedDayIdx].day} • {WEEKLY_DATA[selectedDayIdx].label}
-              </p>
-            </div>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#FDE68A] text-[#111827] shadow-sm">
-              <Clock className="h-5 w-5" />
-            </span>
-          </div>
-
-          <div className="mt-5 grid h-36 grid-cols-7 items-end gap-2.5 pt-2">
-            {WEEKLY_DATA.map((item, idx) => {
-              const isSelected = idx === selectedDayIdx;
-              return (
-                <button
-                  key={item.day}
-                  type="button"
-                  onClick={() => setSelectedDayIdx(idx)}
-                  className="group flex h-full flex-col items-center justify-end gap-2 focus:outline-none"
-                >
-                  <div className="relative flex h-24 w-full max-w-[34px] items-end overflow-hidden rounded-full bg-[#F7F8FC]">
-                    <motion.div
-                      initial={{ height: 0 }}
-                      animate={{ height: `${item.pct}%` }}
-                      transition={{ duration: 0.65, delay: idx * 0.05, ease: EASE_PREMIUM }}
-                      className={`w-full rounded-full transition-colors ${
-                        isSelected
-                          ? 'bg-[#111827]'
-                          : 'bg-[#D8D0FF] group-hover:bg-[#F3BCEB]'
-                      }`}
-                    />
-                  </div>
-                  <span
-                    className={`text-[11px] font-bold ${
-                      isSelected ? 'text-[#111827]' : 'text-[#6B7280]'
-                    }`}
-                  >
-                    {item.day}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="stitch-bento-card bg-[#FEF3C7] p-5">
+          <p className="text-xs font-extrabold uppercase text-[#92400E]">Capaian Tindak Lanjut</p>
+          <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+            {crt.crt_percent !== null ? formatPercentId(crt.crt_percent) : 'Belum ada'}
+          </p>
+          <p className="mt-1 text-xs text-[#374151]">
+            Dihitung dari hasil pemeriksaan pengawas (CRT)
+          </p>
         </div>
-      </section>
+        <div className="stitch-bento-card bg-[#EDE9FE] p-5">
+          <p className="text-xs font-extrabold uppercase text-[#5B21B6]">Terbukti Efektif</p>
+          <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
+            {crt.v4_closed_count} rencana
+          </p>
+          <p className="mt-1 text-xs text-[#374151]">Sudah dinyatakan tuntas oleh pengawas (V4)</p>
+        </div>
+      </div>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <section className="space-y-2.5 lg:col-span-5">
-          {actions.map((a) => {
+          {orderedActions.map((a) => {
             const active = selected?.action_id === a.action_id;
             return (
               <motion.button
@@ -247,22 +169,14 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold">
-                    {a.recipe_code} • {a.action_id}
-                  </span>
+                  <p className="text-sm font-extrabold">{a.title}</p>
+                </div>
+                <p className={`mt-1 text-xs ${active ? 'text-[#BBF7D0]' : 'text-[#4B5563]'}`}>
+                  Status pekerjaan TK: <strong>{formatExecutionStatus(a.execution_status)}</strong>
+                </p>
+                <div className="mt-2">
                   <VerificationBadge status={a.verification_status} />
                 </div>
-                <p className="mt-1 text-xs font-extrabold">{a.title}</p>
-                <p className={`mt-1 text-[11px] ${active ? 'text-[#BBF7D0]' : 'text-[#6B7280]'}`}>
-                  Pelaksana: {a.executor_name} ({ACTORS_MASTER[a.actor_code] ?? a.actor_code})
-                </p>
-                <p
-                  className={`mt-1 font-mono text-[10px] ${
-                    active ? 'text-[#FDE68A]' : 'text-[#374151]'
-                  }`}
-                >
-                  Pelaksanaan: {a.execution_status} • Tenggat: {a.due_date}
-                </p>
               </motion.button>
             );
           })}
@@ -270,93 +184,117 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
 
         <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-7">
           {selected ? (
-            <div className="space-y-4">
+            <div className="space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
                 <div>
-                  <h3 className="text-base font-extrabold text-[#111827]">{selected.title}</h3>
-                  <p className="text-xs text-[#6B7280]">
-                    {selected.school_name} • Pelaksana: {selected.executor_name}
+                  <h3 className="text-lg font-extrabold text-[#111827]">{selected.title}</h3>
+                  <p className="mt-1 text-sm text-[#4B5563]">
+                    Pelaksana: <strong>{selected.executor_name}</strong> • Tenggat:{' '}
+                    <span className="font-mono">{selected.due_date}</span>
                   </p>
                 </div>
-                <VerificationBadge status={selected.verification_status} />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-bold text-[#374151]">
-                    Status Pelaksanaan (Execution Status)
-                  </label>
-                  <select
-                    disabled={!canUpdate}
-                    value={execStatus}
-                    onChange={(e) => setExecStatus(e.target.value as ExecutionStatus)}
-                    className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-3.5 py-2 text-xs font-bold"
-                  >
-                    {EXEC_STATUS_OPTIONS.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="rounded-2xl bg-[#F7F8FC] p-3">
-                  <p className="text-[10px] font-bold uppercase text-[#6B7280]">
-                    Berkas Bukti Aktif (PRIVATE)
-                  </p>
-                  <p className="mt-1 flex items-center gap-1.5 font-mono text-xs font-bold text-[#111827]">
-                    <FileCheck2 className="h-4 w-4 text-[#15803D]" />
-                    {fileName || 'Belum ada berkas'}
-                  </p>
+                <div className="text-right">
+                  <p className="text-xs font-bold text-[#6B7280]">Hasil Pemeriksaan Pengawas</p>
+                  <div className="mt-1">
+                    <VerificationBadge status={selected.verification_status} />
+                  </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#374151]">Catatan Progres Aksi</label>
+                <p className="mb-2 text-sm font-extrabold text-[#111827]">
+                  Status Pekerjaan Satuan TK
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {EXECUTION_STATUSES.map((st) => {
+                    const active = status === st;
+                    return (
+                      <motion.button
+                        key={st}
+                        type="button"
+                        disabled={!canEdit}
+                        whileTap={canEdit ? { scale: 0.95 } : undefined}
+                        onClick={() => setStatus(st)}
+                        className={`rounded-2xl border px-3.5 py-2 text-sm font-bold transition-colors ${
+                          active
+                            ? 'border-[#15803D] bg-[#15803D] text-white'
+                            : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#DCFCE7]'
+                        } disabled:opacity-50`}
+                      >
+                        {formatExecutionStatus(st)}
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="action-evidence-note"
+                  className="block text-sm font-extrabold text-[#111827]"
+                >
+                  Catatan Kemajuan Pelaksanaan
+                </label>
                 <textarea
+                  id="action-evidence-note"
                   rows={3}
-                  disabled={!canUpdate}
+                  disabled={!canEdit}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] p-3 text-xs"
+                  placeholder="Tuliskan kegiatan perbaikan yang sudah dilakukan dan hasilnya (tanpa data pribadi anak)..."
+                  className="mt-1.5 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] p-3 text-sm text-[#111827] outline-none focus:border-[#15803D] focus:bg-white"
                 />
               </div>
 
-              <PrivateEvidenceUploader
-                disabled={!canUpdate}
-                onUpload={async (meta) => {
-                  setFileName(meta.fileName);
-                  setExecStatus('bukti_diajukan');
-                  await onUpdateProgress({
-                    action_id: selected.action_id,
-                    execution_status: 'bukti_diajukan',
-                    evidence_note: note,
-                    evidence_file_name: meta.fileName,
-                  });
-                }}
-              />
-
-              <div className="flex justify-end">
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  disabled={!canUpdate}
-                  onClick={() =>
-                    onUpdateProgress({
-                      action_id: selected.action_id,
-                      execution_status: execStatus,
-                      evidence_note: note,
-                      evidence_file_name: fileName,
-                    })
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1F2937] disabled:opacity-50"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  Simpan Progres Aksi
-                </motion.button>
+              <div>
+                <p className="mb-2 text-sm font-extrabold text-[#111827]">
+                  Lampirkan Berkas Bukti (Opsional)
+                </p>
+                <PrivateEvidenceUploader
+                  disabled={!canEdit}
+                  helperText="Mengunggah berkas tidak mengubah status secara otomatis. Tekan tombol Simpan Kemajuan di bawah setelah selesai."
+                  onUpload={handleEvidenceUpload}
+                />
+                {attachedFileName && (
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-xl bg-[#DCFCE7] px-3 py-1.5 text-xs font-bold text-[#14532D]">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Berkas terlampir: {attachedFileName}
+                  </p>
+                )}
               </div>
+
+              {canEdit && (
+                <div className="flex justify-end pt-2">
+                  <motion.button
+                    type="button"
+                    disabled={saving}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={async () => {
+                      setSaving(true);
+                      try {
+                        await onUpdateProgress({
+                          action_id: selected.action_id,
+                          execution_status: status,
+                          evidence_note: note,
+                          evidence_file_name: attachedFileName,
+                        });
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1F2937] disabled:opacity-50"
+                  >
+                    <Save className="h-4 w-4" />
+                    {saving ? 'Menyimpan...' : 'Simpan Kemajuan'}
+                  </motion.button>
+                </div>
+              )}
             </div>
           ) : (
-            <p className="text-xs text-[#6B7280]">Belum ada aksi 30 hari.</p>
+            <div className="flex flex-col items-center justify-center py-10 text-center text-sm text-[#4B5563]">
+              <ClipboardList className="mb-2 h-8 w-8 text-[#9CA3AF]" />
+              Pilih salah satu rencana 30 hari di sebelah kiri.
+            </div>
           )}
         </section>
       </div>

@@ -30,17 +30,6 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
   const downloadCsv = async (format: 'CSV' | 'EXCEL_CSV') => {
     await onLogExport(format);
-    const nowIso = new Date().toISOString();
-    const metaLines = [
-      `# MUTU PAUD 360+ — LAPORAN AGREGAT`,
-      `# SISTEM: MUTU PAUD 360+ — DISPENDIK-02`,
-      `# SUMBER DATA: ${IS_LIVE_BACKEND ? 'DATA_RIIL' : 'DATA_UJI'}`,
-      `# VERSI RUMUS: DISPENDIK-02-v1.0 (SRS Draft 1.0)`,
-      `# PERIODE: Semester Ganjil 2026/2027`,
-      `# WAKTU GENERASI: ${nowIso}`,
-      `# BATASAN: ${APP_DISCLAIMERS.nonOfficial}`,
-      '',
-    ];
     const header = [
       'audit_id',
       'school_id',
@@ -77,7 +66,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     });
 
     const content =
-      (format === 'EXCEL_CSV' ? '\uFEFF' : '') + [...metaLines, header, ...rows].join('\n');
+      (format === 'EXCEL_CSV' ? '\uFEFF' : '') + [header, ...rows].join('\n');
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -113,7 +102,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           <p>
             Ekspor laporan agregat lintas kecamatan hanya tersedia untuk peran{' '}
             <strong>Admin Dispendik, Koordinator, Pengawas, atau Pimpinan</strong>. Kepala TK dapat
-            mencetak Paspor Mutu sekolah sendiri melalui menu <strong>M11</strong>.
+            mencetak Paspor Mutu sekolah sendiri melalui halaman <strong>Paspor Mutu</strong>.
           </p>
         </div>
       )}
@@ -150,7 +139,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#15803D]">
               <FileSpreadsheet className="h-5 w-5" />
             </span>
-            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh Excel (UTF-8 BOM)</p>
+            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh CSV untuk Excel</p>
             <p className="mt-1 text-xs text-[#111827]/75">
               Langsung rapi dibuka di Microsoft Excel.
             </p>
@@ -187,7 +176,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
               Rekapitulasi Agregat Mutu &amp; Prioritas Bina Satuan TK
             </h2>
             <p className="mt-0.5 text-xs text-[#6B7280]">
-              Periode Semester Ganjil 2026/2027 • Dicetak: {generatedLabel} • Sumber:{' '}
+              Periode Siklus Q4 2026 • Dicetak: {generatedLabel} • Sumber:{' '}
               {IS_LIVE_BACKEND ? 'DATA_RIIL' : 'DATA_UJI'}
             </p>
           </div>

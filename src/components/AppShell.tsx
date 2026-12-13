@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { ROLE_METADATA } from '../data/srsMasterData';
 import { usePwaInstall } from '../hooks/usePwaInstall';
+import { PAGE_LABELS } from '../lib/plainLanguage';
 import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type { MenuId, UserSession } from '../types/mutu';
 import { BrandLogo } from './BrandLogo';
@@ -40,19 +41,19 @@ export interface NavItemDef {
 }
 
 export const NAV_ITEMS: NavItemDef[] = [
-  { id: 'M00', label: 'Beranda Aktivitas', shortLabel: 'Mulai', group: 'Utama', icon: Compass, tileBg: 'bg-[#EDE9FE]' },
-  { id: 'M02', label: 'Peta Mutu (Dashboard)', shortLabel: 'Peta', group: 'Utama', icon: LayoutDashboard, tileBg: 'bg-[#D8D0FF]' },
-  { id: 'M03', label: 'Data Satuan TK', shortLabel: 'Data TK', group: 'Utama', icon: Building2, tileBg: 'bg-[#F3BCEB]' },
-  { id: 'M04', label: 'Cek Mutu (Q01–Q16)', shortLabel: 'Cek Mutu', group: 'Diagnosis & Validasi', icon: ClipboardCheck, tileBg: 'bg-[#D8D0FF]' },
-  { id: 'M05', label: 'Cek Layanan (H01–H08)', shortLabel: 'Layanan', group: 'Diagnosis & Validasi', icon: HeartPulse, tileBg: 'bg-[#BBF7D0]' },
-  { id: 'M06', label: 'Validasi Data', shortLabel: 'Validasi', group: 'Diagnosis & Validasi', icon: ShieldCheck, tileBg: 'bg-[#FDE68A]' },
-  { id: 'M07', label: 'Prioritas Bina', shortLabel: 'Prioritas', group: 'Bina & Tindak Lanjut', icon: SlidersHorizontal, tileBg: 'bg-[#F3BCEB]' },
-  { id: 'M08', label: 'Resep Mutu', shortLabel: 'Resep', group: 'Bina & Tindak Lanjut', icon: Pill, tileBg: 'bg-[#EDE9FE]' },
-  { id: 'M09', label: 'Rencana Pembinaan', shortLabel: 'Aksi 30H', group: 'Bina & Tindak Lanjut', icon: ListChecks, tileBg: 'bg-[#BBF7D0]' },
-  { id: 'M10', label: 'Cek Hasil (V0–V5)', shortLabel: 'Hasil', group: 'Bina & Tindak Lanjut', icon: CheckSquare, tileBg: 'bg-[#FDE68A]' },
-  { id: 'M11', label: 'Paspor Mutu', shortLabel: 'Paspor', group: 'Tata Kelola', icon: Award, tileBg: 'bg-[#D8D0FF]' },
-  { id: 'M12', label: 'Laporan Agregat', shortLabel: 'Laporan', group: 'Tata Kelola', icon: FileBarChart2, tileBg: 'bg-[#FCE7F3]' },
-  { id: 'M13', label: 'Pengaturan', shortLabel: 'Atur', group: 'Tata Kelola', icon: Settings, tileBg: 'bg-[#F3F4F6]' },
+  { id: 'M00', label: PAGE_LABELS.M00, shortLabel: PAGE_LABELS.M00, group: 'Utama', icon: Compass, tileBg: 'bg-[#EDE9FE]' },
+  { id: 'M02', label: PAGE_LABELS.M02, shortLabel: PAGE_LABELS.M02, group: 'Utama', icon: LayoutDashboard, tileBg: 'bg-[#D8D0FF]' },
+  { id: 'M03', label: PAGE_LABELS.M03, shortLabel: PAGE_LABELS.M03, group: 'Utama', icon: Building2, tileBg: 'bg-[#F3BCEB]' },
+  { id: 'M04', label: PAGE_LABELS.M04, shortLabel: PAGE_LABELS.M04, group: 'Diagnosis & Validasi', icon: ClipboardCheck, tileBg: 'bg-[#D8D0FF]' },
+  { id: 'M05', label: PAGE_LABELS.M05, shortLabel: PAGE_LABELS.M05, group: 'Diagnosis & Validasi', icon: HeartPulse, tileBg: 'bg-[#BBF7D0]' },
+  { id: 'M06', label: PAGE_LABELS.M06, shortLabel: PAGE_LABELS.M06, group: 'Diagnosis & Validasi', icon: ShieldCheck, tileBg: 'bg-[#FDE68A]' },
+  { id: 'M07', label: PAGE_LABELS.M07, shortLabel: PAGE_LABELS.M07, group: 'Bina & Tindak Lanjut', icon: SlidersHorizontal, tileBg: 'bg-[#F3BCEB]' },
+  { id: 'M08', label: PAGE_LABELS.M08, shortLabel: PAGE_LABELS.M08, group: 'Bina & Tindak Lanjut', icon: Pill, tileBg: 'bg-[#EDE9FE]' },
+  { id: 'M09', label: PAGE_LABELS.M09, shortLabel: PAGE_LABELS.M09, group: 'Bina & Tindak Lanjut', icon: ListChecks, tileBg: 'bg-[#BBF7D0]' },
+  { id: 'M10', label: PAGE_LABELS.M10, shortLabel: PAGE_LABELS.M10, group: 'Bina & Tindak Lanjut', icon: CheckSquare, tileBg: 'bg-[#FDE68A]' },
+  { id: 'M11', label: PAGE_LABELS.M11, shortLabel: PAGE_LABELS.M11, group: 'Tata Kelola', icon: Award, tileBg: 'bg-[#D8D0FF]' },
+  { id: 'M12', label: PAGE_LABELS.M12, shortLabel: PAGE_LABELS.M12, group: 'Tata Kelola', icon: FileBarChart2, tileBg: 'bg-[#FCE7F3]' },
+  { id: 'M13', label: PAGE_LABELS.M13, shortLabel: PAGE_LABELS.M13, group: 'Tata Kelola', icon: Settings, tileBg: 'bg-[#F3F4F6]' },
 ];
 
 interface AppShellProps {
@@ -60,6 +61,7 @@ interface AppShellProps {
   activeMenu: MenuId;
   dashboardUnlocked: boolean;
   pendingAlertCount?: number;
+  priorityPillText?: string;
   alertSummary?: string;
   onSelectMenu: (menu: MenuId) => void;
   onLogout: () => void;
@@ -70,8 +72,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   session,
   activeMenu,
   dashboardUnlocked,
-  pendingAlertCount = 2,
-  alertSummary = 'TK Harapan Bunda (P2 • 75 hari) & 1 eskalasi P0 memerlukan perhatian.',
+  pendingAlertCount = 0,
+  priorityPillText,
+  alertSummary = 'Semua antrean pembinaan terpantau aman.',
   onSelectMenu,
   onLogout,
   children,
@@ -123,7 +126,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       type="button"
                       title={
                         isLockedDashboard
-                          ? 'Selesaikan aktivitas utama terlebih dahulu untuk membuka Peta Mutu'
+                          ? 'Selesaikan aktivitas utama terlebih dahulu untuk membuka Ringkasan Mutu'
                           : isCollapsed
                           ? item.label
                           : undefined
@@ -205,7 +208,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => handleDesktopSelect('M00')}
-            title="Beranda Aktivitas"
+            title="Beranda"
             className="focus:outline-none"
           >
             <BrandLogo compact={!sidebarExpanded} />
@@ -294,7 +297,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Aktivitas</span>
+                  <span>Beranda</span>
                 </motion.button>
               ) : (
                 <div className="flex items-center gap-2.5">
@@ -340,7 +343,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className="inline-flex items-center gap-1 rounded-full bg-[#FDE68A] px-3 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft tabular-nums"
                 >
                   <Flame className="h-3.5 w-3.5 fill-[#111827] text-[#111827]" />
-                  <span>P2</span>
+                  <span>{priorityPillText || 'Prioritas'}</span>
                 </motion.button>
               )}
 

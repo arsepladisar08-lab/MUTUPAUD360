@@ -14,15 +14,17 @@ import type { RecipeRecord, UserSession } from '../types/mutu';
 interface RecipesPageProps {
   session: UserSession;
   recipes: RecipeRecord[];
+  focusSchoolId?: string;
   onApproveRecipe: (recipeId: string) => Promise<void>;
 }
 
 export const RecipesPage: React.FC<RecipesPageProps> = ({
   session,
   recipes,
+  focusSchoolId,
   onApproveRecipe,
 }) => {
-  const active = recipes[0];
+  const active = (focusSchoolId ? recipes.find((r) => r.school_id === focusSchoolId) : undefined) ?? recipes[0];
 
   return (
     <div className="space-y-6">
@@ -162,7 +164,7 @@ export const RecipesPage: React.FC<RecipesPageProps> = ({
 
       <section className="no-print rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
         <h3 className="text-sm font-extrabold text-[#111827]">
-          Bank Resep Mutu SRS ({RECIPE_BANK.length} Paket: RQ01–RQ16, RH01–RH08, RE01–RE08)
+          Bank Resep Mutu ({RECIPE_BANK.length} Paket Tindakan)
         </h3>
         <StaggerContainer className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {RECIPE_BANK.slice(0, 9).map((item) => (

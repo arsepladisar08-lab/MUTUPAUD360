@@ -1,31 +1,26 @@
 import React, { useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import {
-  ArrowLeft,
-  ArrowRight,
-  Award,
-  CheckCircle2,
-  Download,
-  Lock,
-  Star,
-  X,
-} from 'lucide-react';
-import { BrandLogo } from '../components/BrandLogo';
-import {
-  EASE_PREMIUM,
-  SPRING_SNAPPY,
-  StickerBadge,
-  StitchHeroIllustration,
-} from '../components/MotionPrimitives';
+import { motion } from 'framer-motion';
+import { Lock, LogIn, Mail, ShieldCheck, Sparkles, UserCheck } from 'lucide-react';
 import { ROLE_METADATA } from '../data/srsMasterData';
-import { usePwaInstall } from '../hooks/usePwaInstall';
+import { IS_DEMO_MODE, IS_LIVE_BACKEND } from '../lib/gasClient';
+import { ACTIVE_CYCLE_LABEL } from '../lib/plainLanguage';
 import type { RoleCode } from '../types/mutu';
+import { BrandLogo } from '../components/BrandLogo';
+import { EASE_PREMIUM } from '../components/MotionPrimitives';
 
 interface LoginPageProps {
-  onLogin: (payload: { username: string; passphrase: string; role: RoleCode }) => Promise<void>;
+  onLogin: (payload: { email: string; passphrase: string; role?: RoleCode }) => Promise<void>;
 }
 
-const ROLES: RoleCode[] = [
+const DEMO_EMAIL_BY_ROLE: Record<RoleCode, string> = {
+  PENGAWAS: 'pengawas@dispendik.surabaya.go.id',
+  KEPALA_TK: 'kepala.tk@harapanbunda.sch.id',
+  KOORDINATOR: 'koordinator@dispendik.surabaya.go.id',
+  ADMIN_DISPENDIK: 'admin@dispendik.surabaya.go.id',
+  PIMPINAN: 'pimpinan@dispendik.surabaya.go.id',
+};
+
+const ROLE_OPTIONS: RoleCode[] = [
   'PENGAWAS',
   'KEPALA_TK',
   'KOORDINATOR',
@@ -33,366 +28,209 @@ const ROLES: RoleCode[] = [
   'PIMPINAN',
 ];
 
-const ONBOARDING_SLIDES = [
-  {
-    prefix: 'Selamat Datang di MUTU PAUD',
-    highlight: '360+',
-    highlightBg: 'bg-[#FDE68A]',
-    desc: 'Diagnosis mutu satuan TK menyeluruh berbasis 16 indikator QPI berbobot dan 8 layanan PAUD HI dalam satu tampilan yang jernih dan terukur.',
-  },
-  {
-    prefix: 'Pantau 16 QPI & 8 Layanan',
-    highlight: 'IKL',
-    highlightBg: 'bg-[#BBF7D0]',
-    desc: 'Hitung Indeks Kesenjangan Mutu (IKM) serta ketersediaan layanan esensial PAUD HI secara agregat tanpa menyimpan data pribadi anak.',
-  },
-  {
-    prefix: 'Aksi 30 Hari Lebih',
-    highlight: 'Terarah',
-    highlightBg: 'bg-[#F3BCEB]',
-    desc: 'Ubah hasil validasi Pengawas menjadi Resep Mutu prioritas P0–P4 lengkap dengan verifikasi independen V0–V5 dan Paspor Mutu.',
-  },
-];
-
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
-  const [slideIdx, setSlideIdx] = useState(0);
-  const [loginModalOpen, setLoginModalOpen] = useState(false);
+  const showDemoHelpers = IS_DEMO_MODE && !IS_LIVE_BACKEND;
+
   const [selectedRole, setSelectedRole] = useState<RoleCode>('PENGAWAS');
-  const [username, setUsername] = useState('demo_pengawas');
-  const [passphrase, setPassphrase] = useState('mutu360-demo');
+  const [email, setEmail] = useState('');
+  const [passphrase, setPassphrase] = useState('');
   const [loading, setLoading] = useState(false);
-  const { canInstall, promptInstall } = usePwaInstall();
-
-  const currentSlide = ONBOARDING_SLIDES[slideIdx];
-
-  const handleRoleSelect = (role: RoleCode) => {
-    setSelectedRole(role);
-    setUsername(ROLE_METADATA[role].demoUsername);
-  };
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorText(null);
+    const trimmedEmail = email.trim();
+
+    if (IS_LIVE_BACKEND) {
+      if (!trimmedEmail || !trimmedEmail.includes('@')) {
+        setErrorText('Masukkan alamat email dinas atau satuan TK yang terdaftar.');
+        return;
+      }
+      if (passphrase.length < 12) {
+        setErrorText('Kata sandi minimal 12 karakter.');
+        return;
+      }
+    }
+
     setLoading(true);
     try {
-      await onLogin({ username, passphrase, role: selectedRole });
+      await onLogin({
+        email: trimmedEmail || (showDemoHelpers ? DEMO_EMAIL_BY_ROLE[selectedRole] : ''),
+        passphrase,
+        role: showDemoHelpers ? selectedRole : undefined,
+      });
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#F7F8FC] text-[#111827]">
-      {/* Exact Stitch Frosted Pastel Top Navbar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/70 bg-[#EDE9FE]/70 px-4 py-3.5 backdrop-blur-md sm:px-8">
-        <BrandLogo />
-        <div className="flex items-center gap-2.5">
-          {canInstall && (
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.04 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={() => void promptInstall()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#BBF7D0] px-4 py-2 text-xs font-extrabold text-[#111827] shadow-soft"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Pasang Aplikasi
-            </motion.button>
-          )}
-          <motion.button
-            type="button"
-            whileHover={{ scale: 1.04 }}
-            whileTap={{ scale: 0.96 }}
-            onClick={() => setLoginModalOpen(true)}
-            className="rounded-full bg-white px-5 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
-          >
-            Masuk Akun
-          </motion.button>
-        </div>
-      </header>
-
-      {/* Main Centered Split Showcase — 1:1 with m01_selamat_datang_pastel_desktop */}
-      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8">
-        <motion.div
-          initial={{ opacity: 0, y: 18, scale: 0.985 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.4, ease: EASE_PREMIUM }}
-          className="grid w-full max-w-5xl grid-cols-1 overflow-hidden rounded-[32px] border border-[#E5E7EB] bg-white shadow-soft lg:grid-cols-12"
-        >
-          {/* Left Pastel Lavender Hero Zone */}
-          <section className="stitch-hero-lavender relative flex min-h-[480px] flex-col justify-between overflow-hidden p-7 sm:p-9 lg:col-span-6">
-            <div className="pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-white/25" />
-            <div className="pointer-events-none absolute -left-12 bottom-8 h-48 w-48 rounded-full border-2 border-dashed border-[#111827]/10" />
-
-            {/* Top Carousel Dots + Lewati Pill */}
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="flex items-center gap-1.5" role="tablist" aria-label="Slide pengenalan">
-                {ONBOARDING_SLIDES.map((s, idx) => (
-                  <button
-                    key={s.prefix}
-                    type="button"
-                    onClick={() => setSlideIdx(idx)}
-                    aria-label={`Slide ${idx + 1}`}
-                    className={`h-2 rounded-full transition-all duration-300 ${
-                      slideIdx === idx
-                        ? 'w-7 bg-[#111827]'
-                        : 'w-2 bg-[#111827]/25 hover:bg-[#111827]/45'
-                    }`}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="rounded-full bg-white px-4 py-1.5 text-xs font-bold text-[#111827] shadow-soft transition-colors hover:bg-[#F7F8FC]"
-              >
-                Lewati
-              </button>
-            </div>
-
-            {/* Tilted White-Bordered Hero Photo Card + 3 Floating Sticker Badges */}
-            <div className="relative z-10 mx-auto my-8 flex h-[310px] w-[290px] items-center justify-center">
-              <StitchHeroIllustration />
-
-              <div className="animate-float-slow absolute -right-4 -top-2">
-                <StickerBadge bgClass="bg-white" rotateClass="rotate-2">
-                  <Award className="h-3.5 w-3.5 text-[#111827]" />
-                  <span className="tabular-nums">16 QPI + 8 IKL</span>
-                </StickerBadge>
-              </div>
-
-              <div className="animate-float-delayed absolute -left-5 bottom-5">
-                <StickerBadge bgClass="bg-[#FDE68A]" rotateClass="-rotate-3">
-                  <Star className="h-3.5 w-3.5 fill-[#111827] text-[#111827]" />
-                  <span className="tabular-nums">IKM 67,50</span>
-                </StickerBadge>
-              </div>
-
-              <div className="animate-float-slow absolute -bottom-2 -right-3">
-                <StickerBadge bgClass="bg-[#BBF7D0]" rotateClass="rotate-1">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-[#15803D]" />
-                  <span>V4 Terverifikasi</span>
-                </StickerBadge>
-              </div>
-            </div>
-
-            <div className="relative z-10 text-center">
-              <p className="text-[11px] font-bold tracking-wide text-[#111827]/70">
-                Sistem Diagnosis, Prioritas Bina &amp; Paspor Mutu Satuan TK
-              </p>
-            </div>
-          </section>
-
-          {/* Right Editorial Copy & Split-Pill CTA matching Stitch M01 */}
-          <section className="flex flex-col justify-between p-8 sm:p-10 lg:col-span-6">
-            <div>
-              <span className="inline-flex items-center rounded-full bg-[#EDE9FE] px-3.5 py-1 text-[11px] font-extrabold text-[#111827]">
-                Siklus Pembinaan Q4 2026
-              </span>
-
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={slideIdx}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -10 }}
-                  transition={{ duration: 0.24, ease: EASE_PREMIUM }}
-                  className="mt-6"
-                >
-                  <h1 className="text-3xl font-extrabold leading-[1.18] tracking-tight text-[#111827] sm:text-[34px]">
-                    {currentSlide.prefix}{' '}
-                    <span
-                      className={`inline-block rounded-2xl px-3 py-0.5 ${currentSlide.highlightBg}`}
-                    >
-                      {currentSlide.highlight}
-                    </span>
-                  </h1>
-                  <p className="mt-4 text-sm leading-relaxed text-[#6B7280]">
-                    {currentSlide.desc}
-                  </p>
-                </motion.div>
-              </AnimatePresence>
-
-              {/* Exact 3 Mini Pastel Highlight Pills */}
-              <div className="mt-7 flex flex-wrap gap-2.5">
-                <span className="rounded-full bg-[#EDE9FE] px-3.5 py-2 text-xs font-extrabold text-[#111827]">
-                  16 Indikator QPI
-                </span>
-                <span className="rounded-full bg-[#DCFCE7] px-3.5 py-2 text-xs font-extrabold text-[#15803D]">
-                  8 Layanan IKL
-                </span>
-                <span className="rounded-full bg-[#FEF3C7] px-3.5 py-2 text-xs font-extrabold text-[#111827]">
-                  30 Hari Aksi
-                </span>
-              </div>
-            </div>
-
-            {/* Bottom Action Row: Circular Prev + Obsidian Split-Pill CTA */}
-            <div className="mt-10 flex items-center gap-3">
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.06 }}
-                whileTap={{ scale: 0.94 }}
-                onClick={() =>
-                  setSlideIdx((prev) => (prev - 1 + ONBOARDING_SLIDES.length) % ONBOARDING_SLIDES.length)
-                }
-                aria-label="Slide sebelumnya"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] transition-colors hover:bg-[#EDE9FE]"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </motion.button>
-
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.015 }}
-                whileTap={{ scale: 0.98 }}
-                transition={SPRING_SNAPPY}
-                onClick={() => {
-                  if (slideIdx < ONBOARDING_SLIDES.length - 1) {
-                    setSlideIdx((prev) => prev + 1);
-                  } else {
-                    setLoginModalOpen(true);
-                  }
-                }}
-                className="group flex flex-1 items-center justify-between rounded-full bg-[#111827] py-2 pl-6 pr-2 text-sm font-extrabold text-white shadow-soft transition-colors hover:bg-[#1F2937]"
-              >
-                <span>
-                  {slideIdx < ONBOARDING_SLIDES.length - 1 ? 'Lanjutkan' : 'Mulai Sekarang'}
-                </span>
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D8D0FF] text-[#111827] transition-transform duration-300 group-hover:translate-x-0.5">
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </motion.button>
-            </div>
-          </section>
-        </motion.div>
-      </main>
-
-      {/* Clean Public-Ready Login Modal */}
-      <AnimatePresence>
-        {loginModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setLoginModalOpen(false)}
-              className="fixed inset-0 bg-[#111827]/45 backdrop-blur-sm"
-            />
-            <motion.div
-              initial={{ opacity: 0, y: 18, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.96 }}
-              transition={{ duration: 0.24, ease: EASE_PREMIUM }}
-              className="relative z-10 w-full max-w-lg rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-floating sm:p-7"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#EDE9FE] text-[#111827]">
-                    <Lock className="h-4 w-4" />
-                  </span>
-                  <div>
-                    <h2 className="text-lg font-extrabold text-[#111827]">Masuk ke MUTU PAUD 360+</h2>
-                    <p className="text-xs text-[#6B7280]">
-                      Pilih peran akses Anda untuk masuk ke ruang kerja pembinaan.
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLoginModalOpen(false)}
-                  aria-label="Tutup dialog masuk"
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F7F8FC] text-[#111827] hover:bg-[#EDE9FE]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-                <div>
-                  <p className="mb-2 text-xs font-bold text-[#374151]">Peran Pengguna</p>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {ROLES.map((role) => {
-                      const meta = ROLE_METADATA[role];
-                      const active = selectedRole === role;
-                      return (
-                        <motion.button
-                          key={role}
-                          type="button"
-                          whileHover={{ y: -2 }}
-                          whileTap={{ scale: 0.97 }}
-                          transition={SPRING_SNAPPY}
-                          onClick={() => handleRoleSelect(role)}
-                          className={`rounded-2xl border p-3 text-left transition-colors ${
-                            active
-                              ? 'border-[#111827] bg-[#111827] text-white shadow-soft'
-                              : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] hover:bg-[#EDE9FE]/60'
-                          }`}
-                        >
-                          <p className="text-xs font-extrabold">{meta.label}</p>
-                          <p
-                            className={`mt-0.5 truncate text-[11px] ${
-                              active ? 'text-[#D8D0FF]' : 'text-[#6B7280]'
-                            }`}
-                          >
-                            {meta.demoName}
-                          </p>
-                        </motion.button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="login-user" className="block text-xs font-bold text-[#374151]">
-                      Nama Pengguna
-                    </label>
-                    <input
-                      id="login-user"
-                      type="text"
-                      required
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-3.5 py-2.5 text-sm font-medium text-[#111827] transition-all focus:border-[#111827] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="login-pass" className="block text-xs font-bold text-[#374151]">
-                      Kata Sandi
-                    </label>
-                    <input
-                      id="login-pass"
-                      type="password"
-                      required
-                      value={passphrase}
-                      onChange={(e) => setPassphrase(e.target.value)}
-                      className="mt-1 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-3.5 py-2.5 text-sm font-medium text-[#111827] transition-all focus:border-[#111827] focus:bg-white focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                <motion.button
-                  type="submit"
-                  whileHover={{ scale: 1.015 }}
-                  whileTap={{ scale: 0.98 }}
-                  transition={SPRING_SNAPPY}
-                  disabled={loading}
-                  className="group flex w-full items-center justify-between rounded-full bg-[#111827] py-2 pl-6 pr-2 text-sm font-extrabold text-white shadow-soft transition-colors hover:bg-[#1F2937] disabled:opacity-50"
-                >
-                  <span>
-                    {loading
-                      ? 'Memproses Sesi...'
-                      : `Masuk sebagai ${ROLE_METADATA[selectedRole].label}`}
-                  </span>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#D8D0FF] text-[#111827] transition-transform duration-300 group-hover:translate-x-0.5">
-                    <ArrowRight className="h-4 w-4" />
-                  </span>
-                </motion.button>
-              </form>
-            </motion.div>
+    <div className="flex min-h-screen items-center justify-center bg-[#FAF7F5] p-4 sm:p-6">
+      <motion.div
+        initial={{ opacity: 0, y: 14 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: EASE_PREMIUM }}
+        className="grid w-full max-w-5xl overflow-hidden rounded-[32px] border border-[#ECE7E2] bg-white shadow-xl lg:grid-cols-12"
+      >
+        {/* Left Visual Column */}
+        <div className="relative hidden flex-col justify-between bg-[#F3E8FF] p-8 lg:col-span-6 lg:flex">
+          <div className="flex items-center justify-between">
+            <BrandLogo />
+            <span className="rounded-full bg-white/90 px-3 py-1 text-xs font-bold text-[#6D28D9]">
+              {ACTIVE_CYCLE_LABEL}
+            </span>
           </div>
-        )}
-      </AnimatePresence>
+
+          <div className="my-6 overflow-hidden rounded-3xl border border-white/80 bg-white shadow-md">
+            <img
+              src="/login-hero.jpg"
+              alt="Ilustrasi suasana pembelajaran dan pendampingan mutu PAUD"
+              className="h-64 w-full object-cover"
+            />
+          </div>
+
+          <div>
+            <h1 className="font-display text-2xl font-extrabold leading-snug text-[#111827]">
+              Pembinaan mutu PAUD yang terukur, terarah, dan tepat waktu.
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#4B5563]">
+              Catat kondisi lembaga, lihat prioritas pembinaan berdasarkan bukti, dan pantau hasil
+              tindak lanjut 30 hari dalam satu alur kerja yang sederhana.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold text-[#374151]">
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">
+                16 Indikator Mutu
+              </span>
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">
+                8 Layanan Esensial
+              </span>
+              <span className="rounded-full bg-white px-3 py-1.5 shadow-sm">
+                Rencana 30 Hari
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Direct Login Form Column */}
+        <div className="flex flex-col justify-center p-6 sm:p-10 lg:col-span-6">
+          <div className="mb-6 lg:hidden">
+            <BrandLogo />
+          </div>
+
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF0F3] px-3 py-1 text-xs font-bold text-[#F05A7E]">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Portal Resmi Pembinaan PAUD
+            </span>
+            <h2 className="mt-3 font-display text-2xl font-extrabold text-[#111827]">
+              Masuk ke Akun Anda
+            </h2>
+            <p className="mt-1 text-sm text-[#4B5563]">
+              Gunakan email terdaftar. Hak akses halaman otomatis menyesuaikan peran akun Anda.
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div>
+              <label
+                htmlFor="login-email"
+                className="mb-1.5 block text-sm font-bold text-[#374151]"
+              >
+                Alamat Email
+              </label>
+              <div className="relative">
+                <Mail
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="nama@dispendik.surabaya.go.id"
+                  className="w-full rounded-2xl border border-[#ECE7E2] bg-[#FAF7F5] py-3 pl-10 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#F05A7E] focus:bg-white focus:ring-2 focus:ring-[#F05A7E]/15"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="login-passphrase"
+                className="mb-1.5 block text-sm font-bold text-[#374151]"
+              >
+                Kata Sandi
+              </label>
+              <div className="relative">
+                <Lock
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
+                  aria-hidden="true"
+                />
+                <input
+                  id="login-passphrase"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passphrase}
+                  onChange={(e) => setPassphrase(e.target.value)}
+                  placeholder="Masukkan kata sandi akun Anda"
+                  className="w-full rounded-2xl border border-[#ECE7E2] bg-[#FAF7F5] py-3 pl-10 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#F05A7E] focus:bg-white focus:ring-2 focus:ring-[#F05A7E]/15"
+                />
+              </div>
+            </div>
+
+            {showDemoHelpers && (
+              <div className="rounded-2xl border border-[#EDE9FE] bg-[#FAF7FF] p-4">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-[#6D28D9]">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  Pilih Peran Pratinjau (Khusus Lingkungan Uji Lokal)
+                </div>
+                <div className="mt-2.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  {ROLE_OPTIONS.map((role) => {
+                    const active = selectedRole === role;
+                    return (
+                      <button
+                        key={role}
+                        type="button"
+                        onClick={() => {
+                          setSelectedRole(role);
+                          setEmail(DEMO_EMAIL_BY_ROLE[role]);
+                        }}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                          active
+                            ? 'border-[#F05A7E] bg-[#FFF0F3] text-[#111827]'
+                            : 'border-[#ECE7E2] bg-white text-[#4B5563] hover:bg-[#FAF7F5]'
+                        }`}
+                      >
+                        <UserCheck className="h-3.5 w-3.5 shrink-0 text-[#F05A7E]" />
+                        <span className="truncate">{ROLE_METADATA[role].label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {errorText && (
+              <div className="rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3 text-sm font-semibold text-[#B91C1C]">
+                {errorText}
+              </div>
+            )}
+
+            <motion.button
+              type="submit"
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.97 }}
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F05A7E] px-5 py-3.5 text-sm font-extrabold text-white shadow-md transition hover:bg-[#DF476C] disabled:opacity-60"
+            >
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>{loading ? 'Memeriksa Akun...' : 'Masuk Sekarang'}</span>
+            </motion.button>
+          </form>
+        </div>
+      </motion.div>
     </div>
   );
 };

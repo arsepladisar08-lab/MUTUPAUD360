@@ -103,7 +103,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             onClick={() => onNavigate('M07')}
             className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-2 text-xs font-bold text-white hover:bg-[#B91C1C]"
           >
-            Buka Prioritas Bina (M07)
+            Buka Prioritas Bina
             <ArrowUpRight className="h-3.5 w-3.5" />
           </motion.button>
         </motion.section>
@@ -138,7 +138,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 onClick={() => onNavigate('M09')}
                 className="group inline-flex items-center gap-2.5 rounded-full bg-[#111827] py-2 pl-5 pr-2 text-xs font-extrabold text-white shadow-soft"
               >
-                <span>Mulai Rencana Pembinaan</span>
+                <span>Buka Rencana 30 Hari</span>
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#111827] transition-transform duration-300 group-hover:translate-x-0.5">
                   <ArrowRight className="h-3.5 w-3.5" />
                 </span>
@@ -187,7 +187,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               sublabel="16 indikator QPI • 4 dimensi"
               bgClass="bg-[#D8D0FF]"
               icon={<BookOpenCheck className="h-5 w-5" />}
-              pills={['Q1', 'Q2', 'Q3', '16']}
+              pills={[]}
               onClick={() => onNavigate('M04')}
             />
           </StaggerItem>
@@ -259,7 +259,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <StaggerItem>
           <ScoreDonutCard
             title="CRT Tindak Lanjut"
-            subtitle="Completion & Resolution"
+            subtitle="Capaian Rencana 30 Hari"
             valueDisplay={
               summary?.crt_percent !== null && summary?.crt_percent !== undefined
                 ? `${summary.crt_percent.toFixed(2)}%`
@@ -347,7 +347,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               onClick={() => onNavigate('M12')}
               className="rounded-full bg-[#F7F8FC] px-3 py-1 text-xs font-bold text-[#111827] hover:bg-[#EDE9FE]"
             >
-              Ekspor M12
+              Buka Laporan & Ekspor
             </button>
             )}
           </div>
@@ -394,7 +394,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-extrabold text-[#111827]">Ringkasan Satuan TK Terkini</h2>
-            <p className="text-xs text-[#6B7280]">Akses cepat Paspor Mutu (M11) atau Audit (M04)</p>
+            <p className="text-xs text-[#6B7280]">Akses cepat Paspor Mutu atau Cek Mutu</p>
           </div>
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#6B7280]">
             <CheckCircle2 className="h-3.5 w-3.5 text-[#15803D]" />
@@ -433,7 +433,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                     onClick={() => onNavigate('M11')}
                     className="rounded-full bg-[#111827] px-3.5 py-1.5 text-[11px] font-bold text-white transition-transform active:scale-95"
                   >
-                    Paspor M11
+                    Paspor Mutu
                   </button>
                   <button
                     type="button"

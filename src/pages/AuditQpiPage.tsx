@@ -1,11 +1,11 @@
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { describeIkmGap, formatDecimalId } from '../lib/plainLanguage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertOctagon,
   AlertTriangle,
   ArrowUpDown,
-  Calculator,
-  ChevronLeft,
   HardDrive,
   Save,
   Send,
@@ -45,15 +45,15 @@ interface AuditQpiPageProps {
     eScores?: Record<string, ScoreValue>
   ) => Promise<void>;
   onEscalateP0: (auditId: string, reason: string) => Promise<void>;
-  onBack: () => void;
+  onBack?: () => void;
 }
 
-const SCORE_OPTIONS: { value: ScoreValue; label: string }[] = [
-  { value: 0, label: '0' },
-  { value: 1, label: '1' },
-  { value: 2, label: '2' },
-  { value: 3, label: '3' },
-  { value: null, label: 'BV' },
+const SCORE_OPTIONS: { value: ScoreValue; label: string; word: string }[] = [
+  { value: 0, label: '0', word: 'Baik' },
+  { value: 1, label: '1', word: 'Ringan' },
+  { value: 2, label: '2', word: 'Sedang' },
+  { value: 3, label: '3', word: 'Berat' },
+  { value: null, label: 'BV', word: 'Belum dicek' },
 ];
 
 const RISK_ITEMS = [
@@ -93,7 +93,6 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   onSaveDraft,
   onSubmitValidation,
   onEscalateP0,
-  onBack,
 }) => {
   const current = audits.find((a) => a.audit_id === selectedAuditId) ?? audits[0];
   const [activeDim, setActiveDim] = useState<string>(QPI_DIMENSION_GROUPS[0].key);
@@ -106,7 +105,6 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   const [notes, setNotes] = useState(current?.notes ?? '');
   const [p0Reason, setP0Reason] = useState('');
   const [showP0Box, setShowP0Box] = useState(false);
-  const [previewComputed, setPreviewComputed] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
 
@@ -137,7 +135,6 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
     setNotes(current.notes);
     setLocalSavedAt(null);
     setIsDirty(false);
-    setPreviewComputed(false);
   }, [current?.audit_id]);
 
   // PWA Local Draft Auto-Save whenever dirty
@@ -173,13 +170,12 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
     setLocalSavedAt(null);
   };
 
+  const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState(false);
+
   const confirmLeaveIfDirty = (action: () => void) => {
-    if (
-      isDirty &&
-      !window.confirm(
-        'Masih ada perubahan skor QPI/Risiko yang belum dikirim ke server (tersimpan sementara di perangkat). Tetap keluar?'
-      )
-    ) {
+    if (isDirty) {
+      setPendingAction(() => action);
       return;
     }
     action();
@@ -221,14 +217,29 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
       ? 'Swa-Penilaian Kepala TK'
       : 'Audit Resmi Pengawas';
 
+  const filledTotal = QPI_INDICATORS.filter((ind) => localScores[ind.code] !== undefined).length;
+
   return (
     <div className="space-y-5">
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title="Perubahan Belum Dikirim"
+        description="Perubahan skor Cek Mutu baru tersimpan di perangkat ini saja. Tetap berpindah tanpa mengirim ke server?"
+        confirmLabel="Ya, Tetap Pindah"
+        cancelLabel="Tetap di Sini"
+        onConfirm={() => {
+          const fn = pendingAction;
+          setPendingAction(null);
+          fn?.();
+        }}
+        onCancel={() => setPendingAction(null)}
+      />
       <PageHeroHeading
         prefix="Instrumen"
         highlight="cek mutu"
-        suffix="(Q01–Q16)"
+        suffix=""
         highlightClass="bg-[#D8D0FF]"
-        subtitle="Bobot SRS terversi: 30% Pendidik • 20% Tata Kelola • 25% Sarana • 25% Perkembangan."
+        subtitle="Nilai 16 indikator mutu pendidikan. Skor 0 berarti kondisi baik, skor 3 berarti kesenjangan berat."
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-white px-3 py-1.5 font-mono text-[11px] font-bold text-[#111827] shadow-soft">
@@ -259,7 +270,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         {localSavedAt && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-[11px] font-bold text-[#15803D] shadow-sm">
             <HardDrive className="h-3.5 w-3.5" />
-            Draft lokal tersimpan ({localSavedAt})
+            Tersimpan di perangkat ini saja ({localSavedAt}), belum dikirim
           </span>
         )}
       </div>
@@ -308,16 +319,14 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           transition={SPRING_SNAPPY}
           className="rounded-[22px] bg-[#D8D0FF] px-5 py-3.5 shadow-soft"
         >
-          <p className="text-[10px] font-extrabold uppercase text-[#111827]/75">
-            {previewComputed ? 'Pratinjau IKM (Hitung)' : 'Skor IKM Saat Ini'}
+          <p className="text-xs font-extrabold text-[#111827]/75">
+            Nilai Kesenjangan Mutu (makin kecil makin baik)
           </p>
-          <p className="font-mono text-2xl font-extrabold text-[#111827] tabular-nums">
-            {liveIkm.ikm_display}
+          <p className="text-xl font-extrabold text-[#111827] tabular-nums">
+            {describeIkmGap(liveIkm.ikm_raw)}
           </p>
-          <p className="text-[11px] font-semibold text-[#111827]/75">
-            {liveIkm.missing_codes.length > 0
-              ? `${liveIkm.missing_codes.length} indikator BV`
-              : '16/16 indikator terisi'}
+          <p className="font-mono text-xs font-semibold text-[#111827]/80">
+            IKM {formatDecimalId(liveIkm.ikm_raw)} • {filledTotal}/16 indikator terisi
           </p>
         </motion.div>
       </div>
@@ -326,6 +335,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         {QPI_DIMENSION_GROUPS.map((dim) => {
           const active = dim.key === activeDim;
           const avg = liveIkm.dimension_averages[dim.key];
+          const dimFilled = (dim.codes as readonly string[]).filter((c) => localScores[c] !== undefined).length;
           return (
             <motion.button
               key={dim.key}
@@ -341,9 +351,9 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
               }`}
             >
               <div className="flex items-center justify-between font-mono text-[11px] font-bold">
-                <span>Bobot {dim.weight}%</span>
+                <span>{dimFilled}/{dim.codes.length} terisi</span>
                 <span className={active ? 'text-[#FDE68A]' : 'text-[#6B7280]'}>
-                  {avg !== null && avg !== undefined ? `Avg ${avg.toFixed(2)}` : 'BV'}
+                  {avg !== null && avg !== undefined ? formatDecimalId(avg) : 'Belum dicek'}
                 </span>
               </div>
               <p className="mt-1 text-xs font-extrabold leading-snug">{dim.label}</p>
@@ -354,55 +364,83 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
 
       <StaggerContainer key={activeDim} className="space-y-3">
         {dimIndicators.map((ind) => {
-          const val = localScores[ind.code] ?? null;
+          const val = localScores[ind.code];
+          const isUnfilled = val === undefined;
+          const activeRubric =
+            val === 0
+              ? ind.rubric_0
+              : val === 1
+                ? ind.rubric_1
+                : val === 2
+                  ? ind.rubric_2
+                  : val === 3
+                    ? ind.rubric_3
+                    : val === null
+                      ? 'Bukti belum diperiksa oleh pengawas.'
+                      : 'Pilih salah satu tingkat kesenjangan di bawah untuk melihat kriterianya.';
           return (
             <StaggerItem key={ind.code}>
               <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="max-w-2xl">
-                    <div className="flex items-center gap-2">
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-extrabold text-[#111827]">{ind.title}</h3>
                       <span className="rounded-full bg-[#D8D0FF] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
                         {ind.code}
                       </span>
-                      <h3 className="text-sm font-extrabold text-[#111827]">{ind.title}</h3>
+                      {isUnfilled && (
+                        <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">
+                          Belum diisi
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-1 text-xs text-[#6B7280]">{ind.description}</p>
+                    <p className="mt-1 text-sm text-[#4B5563]">{ind.description}</p>
                   </div>
 
-                  <div className="flex items-center gap-1.5" role="radiogroup" aria-label={`Skor ${ind.code}`}>
+                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Skor ${ind.code}`}>
                     {SCORE_OPTIONS.map((opt) => {
                       const selected = val === opt.value;
                       return (
                         <motion.button
                           key={opt.label}
                           type="button"
-                          whileTap={{ scale: 0.9 }}
+                          whileTap={{ scale: 0.94 }}
                           transition={SPRING_SNAPPY}
                           disabled={!canEdit}
                           onClick={() => {
                             setLocalScores((prev) => ({ ...prev, [ind.code]: opt.value }));
                             setIsDirty(true);
                           }}
-                          className={`h-9 min-w-[42px] rounded-full font-mono text-xs font-extrabold transition-colors ${
+                          className={`rounded-2xl border px-3.5 py-2 text-sm font-bold transition-colors ${
                             selected
                               ? opt.value === 3
-                                ? 'bg-[#DC2626] text-white shadow-sm'
-                                : 'bg-[#111827] text-white shadow-sm'
-                              : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#EDE9FE]'
+                                ? 'border-[#DC2626] bg-[#DC2626] text-white shadow-sm'
+                                : 'border-[#111827] bg-[#111827] text-white shadow-sm'
+                              : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#374151] hover:bg-[#EDE9FE]'
                           } disabled:opacity-60`}
                         >
-                          {opt.label}
+                          <span className="font-mono">{opt.label}</span> • {opt.word}
                         </motion.button>
                       );
                     })}
                   </div>
                 </div>
 
-                <div className="mt-3 grid gap-1.5 rounded-2xl bg-[#F7F8FC] p-3 text-[11px] text-[#374151] sm:grid-cols-2">
-                  <p><strong>0 (Baik):</strong> {ind.rubric_0}</p>
-                  <p><strong>1 (Ringan):</strong> {ind.rubric_1}</p>
-                  <p><strong>2 (Sedang):</strong> {ind.rubric_2}</p>
-                  <p><strong>3 (Berat):</strong> {ind.rubric_3}</p>
+                <div className="mt-3 rounded-2xl bg-[#F7F8FC] p-3.5 text-sm text-[#374151]">
+                  <p>
+                    <strong className="text-[#111827]">Kriteria pilihan:</strong> {activeRubric}
+                  </p>
+                  <details className="mt-2 text-xs text-[#4B5563]">
+                    <summary className="cursor-pointer font-bold text-[#111827] hover:underline">
+                      Lihat semua kriteria skor (0–3)
+                    </summary>
+                    <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                      <p><strong>0 (Baik):</strong> {ind.rubric_0}</p>
+                      <p><strong>1 (Ringan):</strong> {ind.rubric_1}</p>
+                      <p><strong>2 (Sedang):</strong> {ind.rubric_2}</p>
+                      <p><strong>3 (Berat):</strong> {ind.rubric_3}</p>
+                    </div>
+                  </details>
                 </div>
               </div>
             </StaggerItem>
@@ -535,29 +573,24 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         />
       </div>
 
-      {/* Common Action Bar matching PRD Bab 7 */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.96 }}
-          onClick={() => confirmLeaveIfDirty(onBack)}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#111827] shadow-soft hover:bg-[#F7F8FC]"
-        >
-          <ChevronLeft className="h-4 w-4" />
-          Kembali
-        </motion.button>
+      {submitSuccess && (
+        <div className="rounded-[22px] border border-[#86EFAC] bg-[#DCFCE7] px-4 py-3.5 text-sm text-[#14532D]">
+          <p className="font-extrabold">Data Cek Mutu berhasil dikirim untuk pengesahan.</p>
+          <p className="mt-0.5">
+            Selanjutnya Pengawas akan memeriksa hasil penilaian dan bukti lembaga sebelum menetapkan prioritas pembinaan.
+          </p>
+        </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-2">
-          <motion.button
-            type="button"
-            whileTap={{ scale: 0.96 }}
-            onClick={() => setPreviewComputed(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-4 py-2 text-xs font-extrabold text-[#111827] shadow-soft"
-          >
-            <Calculator className="h-3.5 w-3.5" />
-            Hitung IKM
-          </motion.button>
+      {/* Pre-submit summary & clean action bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
+        <div className="text-sm text-[#374151]">
+          <span className="font-extrabold text-[#111827]">Cek sebelum kirim:</span>{' '}
+          {filledTotal} dari 16 indikator terisi • Nilai {describeIkmGap(liveIkm.ikm_raw)} (IKM{' '}
+          {formatDecimalId(liveIkm.ikm_raw)})
+        </div>
 
+        <div className="flex flex-wrap items-center gap-2.5">
           <motion.button
             type="button"
             whileTap={{ scale: 0.96 }}
@@ -566,10 +599,10 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
               await onSaveDraft(current.audit_id, localScores, notes, localRiskScores);
               clearLocalDraft(current.audit_id);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#111827] bg-white px-4 py-2 text-xs font-bold text-[#111827] disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full border border-[#111827] bg-white px-5 py-2.5 text-sm font-bold text-[#111827] hover:bg-[#F3F4F6] disabled:opacity-50"
           >
-            <Save className="h-3.5 w-3.5" />
-            Simpan Draft
+            <Save className="h-4 w-4" />
+            Simpan Sementara
           </motion.button>
 
           <motion.button
@@ -579,11 +612,12 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
             onClick={async () => {
               await onSubmitValidation(current.audit_id, localScores, notes, localRiskScores);
               clearLocalDraft(current.audit_id);
+              setSubmitSuccess(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2 text-xs font-bold text-white disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1F2937] disabled:opacity-50"
           >
-            <Send className="h-3.5 w-3.5" />
-            Ajukan Validasi
+            <Send className="h-4 w-4" />
+            Kirim untuk Pengesahan
           </motion.button>
         </div>
       </div>

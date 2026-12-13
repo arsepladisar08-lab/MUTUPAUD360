@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Building2, Minus, Plus, Search, ShieldAlert, X } from 'lucide-react';
+import { Building2, Minus, Plus, Search, X } from 'lucide-react';
 import {
   EASE_PREMIUM,
   PageHeroHeading,
@@ -23,7 +23,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
   schools,
   onCreateSchool,
   onUpdateSchool,
-  onTestForbiddenSchoolAccess,
+  onTestForbiddenSchoolAccess: _onTestForbiddenSchoolAccess,
 }) => {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<SchoolRecord | null>(null);
@@ -122,18 +122,6 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {session.role === 'KEPALA_TK' && (
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.96 }}
-              onClick={onTestForbiddenSchoolAccess}
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2 text-xs font-bold text-[#991B1B] hover:bg-[#FEE2E2]"
-            >
-              <ShieldAlert className="h-3.5 w-3.5" />
-              Uji Akses Sekolah Lain (Harus Ditolak)
-            </motion.button>
-          )}
           {canCreate && (
             <motion.button
               type="button"

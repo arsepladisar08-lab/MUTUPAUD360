@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckSquare, ShieldAlert } from 'lucide-react';
+import { CheckSquare, Info } from 'lucide-react';
 import {
   PageHeroHeading,
   SPRING_SNAPPY,
@@ -8,13 +8,18 @@ import {
   StaggerItem,
 } from '../components/MotionPrimitives';
 import { VerificationBadge } from '../components/PriorityBadge';
-import { VERIFICATION_LABELS } from '../data/srsMasterData';
 import { calculateCRT } from '../lib/mutuEngine';
+import {
+  formatExecutionStatus,
+  formatPercentId,
+  formatVerificationStatus,
+} from '../lib/plainLanguage';
 import type { ActionItemRecord, UserSession, VerificationStatus } from '../types/mutu';
 
 interface VerificationPageProps {
   session: UserSession;
   actions: ActionItemRecord[];
+  focusSchoolId?: string;
   onSubmitVerification: (payload: {
     action_id: string;
     verification_status: VerificationStatus;
@@ -25,74 +30,121 @@ interface VerificationPageProps {
 
 const V_CODES: VerificationStatus[] = ['V0', 'V1', 'V2', 'V3', 'V4', 'V5'];
 
+const SCORE_MEANINGS: Record<0 | 1 | 2 | 3, string> = {
+  0: 'Belum tercapai',
+  1: 'Tercapai sebagian kecil',
+  2: 'Hampir tercapai',
+  3: 'Tercapai penuh',
+};
+
 export const VerificationPage: React.FC<VerificationPageProps> = ({
   session,
   actions,
+  focusSchoolId,
   onSubmitVerification,
 }) => {
-  const [selectedId, setSelectedId] = useState(
-    actions.find((a) => a.action_id === 'ACT-DUMMY-002')?.action_id ?? actions[0]?.action_id ?? ''
+  const orderedActions = useMemo(() => {
+    const copy = [...actions];
+    copy.sort((a, b) => {
+      const aFocus = focusSchoolId && a.school_id === focusSchoolId ? 0 : 1;
+      const bFocus = focusSchoolId && b.school_id === focusSchoolId ? 0 : 1;
+      if (aFocus !== bFocus) return aFocus - bFocus;
+      const aPending = a.verification_status === 'V0' || a.execution_status === 'bukti_diajukan' ? 0 : 1;
+      const bPending = b.verification_status === 'V0' || b.execution_status === 'bukti_diajukan' ? 0 : 1;
+      return aPending - bPending;
+    });
+    return copy;
+  }, [actions, focusSchoolId]);
+
+  const [selectedId, setSelectedId] = useState(orderedActions[0]?.action_id ?? '');
+
+  useEffect(() => {
+    if (focusSchoolId) {
+      const match = orderedActions.find((a) => a.school_id === focusSchoolId);
+      if (match) {
+        setSelectedId(match.action_id);
+        return;
+      }
+    }
+    if (!orderedActions.some((a) => a.action_id === selectedId) && orderedActions[0]) {
+      setSelectedId(orderedActions[0].action_id);
+    }
+  }, [focusSchoolId, orderedActions]);
+
+  const selected = orderedActions.find((a) => a.action_id === selectedId) ?? orderedActions[0];
+  const isSelfExecuted = Boolean(selected && selected.executor_user_id === session.user_id);
+
+  const [targetV, setTargetV] = useState<VerificationStatus>(
+    selected?.verification_status ?? 'V2'
   );
-  const selected = actions.find((a) => a.action_id === selectedId) ?? actions[0];
-  const [targetV, setTargetV] = useState<VerificationStatus>(selected?.verification_status ?? 'V4');
-  const [score, setScore] = useState<0 | 1 | 2 | 3>(selected?.achievement_score ?? 3);
+  const [score, setScore] = useState<0 | 1 | 2 | 3>(selected?.achievement_score ?? 2);
   const [reason, setReason] = useState('');
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (selected) {
-      setTargetV(selected.verification_status === 'V1' ? 'V4' : selected.verification_status);
-      setScore(selected.achievement_score ?? 3);
+      const initialV =
+        selected.verification_status === 'V0'
+          ? isSelfExecuted
+            ? 'V2'
+            : 'V4'
+          : selected.verification_status;
+      setTargetV(initialV === 'V4' && isSelfExecuted ? 'V3' : initialV);
+      setScore(selected.achievement_score ?? 2);
+      setReason('');
     }
-  }, [selected?.action_id]);
+  }, [selected?.action_id, isSelfExecuted]);
 
   const crt = useMemo(() => calculateCRT(actions), [actions]);
-  const isSelfExecuted = selected && selected.executor_user_id === session.user_id;
+  const v5MissingReason = targetV === 'V5' && !reason.trim();
 
   return (
     <div className="space-y-6">
       <PageHeroHeading
-        prefix="Verifikasi"
-        highlight="cek hasil"
-        suffix="(V0–V5 & CRT)"
+        prefix="Cek hasil"
+        highlight="tindak lanjut"
         highlightClass="bg-[#FDE68A]"
-        subtitle="Hanya V4 yang menutup temuan; V5 membuka ulang; Pengawas dilarang menutup aksi sendiri (TC15)."
+        subtitle="Periksa bukti pelaksanaan rencana 30 hari dari satuan TK, lalu tetapkan hasil pemeriksaan dan skor capaiannya."
       />
 
       <StaggerContainer className="grid gap-4 sm:grid-cols-3">
         <StaggerItem>
           <div className="stitch-bento-card bg-[#FEF3C7] p-5">
-            <p className="text-[11px] font-extrabold uppercase text-[#92400E]">CRT Kohort</p>
+            <p className="text-xs font-extrabold uppercase text-[#92400E]">Capaian Tindak Lanjut</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
-              {crt.crt_percent !== null ? `${crt.crt_percent.toFixed(2)}%` : 'NA'}
+              {crt.crt_percent !== null ? formatPercentId(crt.crt_percent) : 'Belum ada'}
             </p>
-            <p className="mt-1 text-[11px] font-medium text-[#374151]">
-              Σ skor (0..3) ÷ (3 × {crt.evaluated_count} aksi) × 100
+            <p className="mt-1 text-xs font-medium text-[#374151]">
+              Dihitung dari {crt.evaluated_count} rencana yang sudah diperiksa (CRT)
             </p>
           </div>
         </StaggerItem>
         <StaggerItem>
           <div className="stitch-bento-card bg-[#DCFCE7] p-5">
-            <p className="text-[11px] font-extrabold uppercase text-[#15803D]">Tutup Sah (V4)</p>
+            <p className="text-xs font-extrabold uppercase text-[#15803D]">Terbukti Efektif</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
-              {crt.v4_closed_count}
+              {crt.v4_closed_count} rencana
             </p>
-            <p className="mt-1 text-[11px] font-medium text-[#374151]">Skor 3 tidak otomatis menjadi V4</p>
+            <p className="mt-1 text-xs font-medium text-[#374151]">
+              Status V4 — temuan dinyatakan selesai
+            </p>
           </div>
         </StaggerItem>
         <StaggerItem>
           <div className="stitch-bento-card bg-[#FEF2F2] p-5">
-            <p className="text-[11px] font-extrabold uppercase text-[#991B1B]">Dibuka Ulang (V5)</p>
+            <p className="text-xs font-extrabold uppercase text-[#991B1B]">Dibuka Kembali</p>
             <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
-              {crt.v5_reopened_count}
+              {crt.v5_reopened_count} rencana
             </p>
-            <p className="mt-1 text-[11px] font-medium text-[#374151]">Wajib tindak lanjut ulang</p>
+            <p className="mt-1 text-xs font-medium text-[#374151]">
+              Status V5 — perlu tindak lanjut ulang
+            </p>
           </div>
         </StaggerItem>
       </StaggerContainer>
 
       <div className="grid gap-5 lg:grid-cols-12">
         <section className="space-y-2.5 lg:col-span-5">
-          {actions.map((a) => {
+          {orderedActions.map((a) => {
             const active = selected?.action_id === a.action_id;
             return (
               <motion.button
@@ -109,13 +161,14 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold">{a.action_id}</span>
+                  <p className="text-sm font-extrabold">{a.title}</p>
+                </div>
+                <p className={`mt-1 text-xs ${active ? 'text-[#FDE68A]' : 'text-[#4B5563]'}`}>
+                  Pelaksana: {a.executor_name} • {formatExecutionStatus(a.execution_status)}
+                </p>
+                <div className="mt-2">
                   <VerificationBadge status={a.verification_status} />
                 </div>
-                <p className="mt-1 text-xs font-extrabold">{a.title}</p>
-                <p className={`mt-1 text-[11px] ${active ? 'text-[#FDE68A]' : 'text-[#6B7280]'}`}>
-                  Pelaksana: {a.executor_name} ({a.executor_user_id})
-                </p>
               </motion.button>
             );
           })}
@@ -123,66 +176,82 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
 
         <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft lg:col-span-7">
           {selected ? (
-            <div className="space-y-4">
-              <div>
-                <h3 className="text-base font-extrabold text-[#111827]">{selected.title}</h3>
-                <p className="text-xs text-[#6B7280]">
-                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pelaksanaan: <code className="font-mono">{selected.execution_status}</code>
+            <div className="space-y-5">
+              <div className="border-b border-[#E5E7EB] pb-4">
+                <h3 className="text-lg font-extrabold text-[#111827]">{selected.title}</h3>
+                <p className="mt-1 text-sm text-[#4B5563]">
+                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pekerjaan TK:{' '}
+                  <strong>{formatExecutionStatus(selected.execution_status)}</strong>
                 </p>
+                {selected.evidence_note && (
+                  <p className="mt-2 rounded-2xl bg-[#F7F8FC] px-3.5 py-2.5 text-sm text-[#374151]">
+                    <strong>Catatan bukti:</strong> {selected.evidence_note}
+                  </p>
+                )}
               </div>
 
               {isSelfExecuted && (
-                <div className="rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] p-3.5 text-xs text-[#991B1B]">
-                  <p className="flex items-center gap-1.5 font-extrabold">
-                    <ShieldAlert className="h-4 w-4" />
-                    Pengujian SRS TC15 — Larangan Tutup Aksi Sendiri
-                  </p>
-                  <p className="mt-1">
-                    Aksi ini dieksekusi oleh akun yang sama dengan sesi aktif (<code className="font-mono">{session.user_id}</code>). Memilih <strong>V4</strong> akan ditolak secara paksa dengan galat <code className="font-mono font-bold">FORBIDDEN (TC15)</code>.
+                <div className="flex items-start gap-2.5 rounded-2xl border border-[#F59E0B] bg-[#FEF3C7]/70 p-3.5 text-sm text-[#92400E]">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" />
+                  <p>
+                    Rencana ini Anda laksanakan sendiri, sehingga status{' '}
+                    <strong>Terbukti efektif &amp; ditutup (V4)</strong> dinonaktifkan dan perlu
+                    diperiksa oleh pengawas lain.
                   </p>
                 </div>
               )}
 
+              {/* Step 1: Evidence & verification status */}
               <div>
-                <p className="mb-2 text-xs font-bold text-[#374151]">Pilih Status Verifikasi (V0–V5)</p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {V_CODES.map((v) => (
-                    <motion.button
-                      key={v}
-                      type="button"
-                      whileTap={{ scale: 0.96 }}
-                      onClick={() => setTargetV(v)}
-                      className={`rounded-2xl border p-2.5 text-left transition-colors ${
-                        targetV === v
-                          ? 'border-[#111827] bg-[#111827] text-white'
-                          : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] hover:bg-[#EDE9FE]'
-                      }`}
-                    >
-                      <p className="font-mono text-xs font-bold">{v}</p>
-                      <p className={`mt-0.5 text-[10px] ${targetV === v ? 'text-[#D8D0FF]' : 'text-[#6B7280]'}`}>
-                        {VERIFICATION_LABELS[v].label.replace(`${v} — `, '')}
-                      </p>
-                    </motion.button>
-                  ))}
+                <p className="mb-2 text-sm font-extrabold text-[#111827]">
+                  Langkah 1 — Apakah bukti pelaksanaan memadai?
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {V_CODES.map((v) => {
+                    const disabledV4 = v === 'V4' && isSelfExecuted;
+                    const active = targetV === v;
+                    return (
+                      <motion.button
+                        key={v}
+                        type="button"
+                        disabled={disabledV4}
+                        whileTap={!disabledV4 ? { scale: 0.97 } : undefined}
+                        onClick={() => setTargetV(v)}
+                        className={`rounded-2xl border p-3 text-left text-sm transition-colors ${
+                          active
+                            ? 'border-[#111827] bg-[#111827] text-white'
+                            : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] hover:bg-[#EDE9FE]'
+                        } disabled:cursor-not-allowed disabled:opacity-45`}
+                      >
+                        <p className="font-bold">{formatVerificationStatus(v)}</p>
+                      </motion.button>
+                    );
+                  })}
                 </div>
               </div>
 
+              {/* Step 2: Achievement score */}
               <div>
-                <p className="mb-2 text-xs font-bold text-[#374151]">Skor Capaian Aksi (0–3)</p>
-                <div className="flex gap-2">
+                <p className="mb-2 text-sm font-extrabold text-[#111827]">
+                  Langkah 2 — Seberapa tercapai target perbaikannya?
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {([0, 1, 2, 3] as const).map((n) => (
                     <motion.button
                       key={n}
                       type="button"
-                      whileTap={{ scale: 0.92 }}
+                      whileTap={{ scale: 0.95 }}
                       onClick={() => setScore(n)}
-                      className={`h-10 flex-1 rounded-full font-mono text-sm font-extrabold ${
+                      className={`rounded-2xl border px-3 py-2.5 text-center transition-colors ${
                         score === n
-                          ? 'bg-[#15803D] text-white shadow-sm'
-                          : 'border border-[#E5E7EB] bg-[#F7F8FC] text-[#111827]'
+                          ? 'border-[#15803D] bg-[#15803D] text-white shadow-sm'
+                          : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] hover:bg-[#DCFCE7]/60'
                       }`}
                     >
-                      {n}
+                      <p className="font-mono text-base font-extrabold">{n}</p>
+                      <p className={`text-xs ${score === n ? 'text-[#DCFCE7]' : 'text-[#4B5563]'}`}>
+                        {SCORE_MEANINGS[n]}
+                      </p>
                     </motion.button>
                   ))}
                 </div>
@@ -190,15 +259,15 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
 
               {targetV === 'V5' && (
                 <div>
-                  <label className="block text-xs font-bold text-[#991B1B]">
-                    Alasan Buka Ulang (V5)
+                  <label className="block text-sm font-bold text-[#991B1B]">
+                    Alasan Membuka Ulang (Wajib diisi)
                   </label>
                   <input
                     type="text"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
-                    placeholder="Jelaskan temuan lapangan yang belum tuntas..."
-                    className="mt-1 w-full rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2 text-xs"
+                    placeholder="Jelaskan bagian yang belum tuntas di lapangan..."
+                    className="mt-1.5 w-full rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-3.5 py-2.5 text-sm text-[#111827]"
                   />
                 </div>
               )}
@@ -206,24 +275,25 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               <div className="flex justify-end pt-2">
                 <motion.button
                   type="button"
-                  whileTap={{ scale: 0.96 }}
+                  disabled={v5MissingReason}
+                  whileTap={!v5MissingReason ? { scale: 0.96 } : undefined}
                   onClick={() =>
-                    onSubmitVerification({
+                    void onSubmitVerification({
                       action_id: selected.action_id,
                       verification_status: targetV,
                       achievement_score: score,
-                      reason,
+                      reason: reason.trim() || undefined,
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#1F2937]"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1F2937] disabled:opacity-50"
                 >
-                  <CheckSquare className="h-3.5 w-3.5" />
-                  Simpan Verifikasi {targetV} (PIN)
+                  <CheckSquare className="h-4 w-4" />
+                  Simpan Hasil Pemeriksaan
                 </motion.button>
               </div>
             </div>
           ) : (
-            <p className="text-xs text-[#6B7280]">Pilih aksi untuk diverifikasi.</p>
+            <p className="text-sm text-[#4B5563]">Pilih rencana di sebelah kiri untuk diperiksa.</p>
           )}
         </section>
       </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatAuditStatus, formatPriorityLabel, formatVerificationStatus } from '../lib/plainLanguage';
 import type { AuditStatus, PriorityLevel, VerificationStatus } from '../types/mutu';
 
 const PRIORITY_STYLES: Record<PriorityLevel, string> = {
@@ -10,25 +11,30 @@ const PRIORITY_STYLES: Record<PriorityLevel, string> = {
   BV: 'bg-[#E5E7EB] text-[#374151] ring-1 ring-[#9CA3AF]/40',
 };
 
-const PRIORITY_LABELS: Record<PriorityLevel, string> = {
-  P0: 'P0 • Darurat Segera',
-  P1: 'P1 • SLA 30 Hari',
-  P2: 'P2 • SLA 60 Hari',
-  P3: 'P3 • SLA 90 Hari',
-  P4: 'P4 • SLA 180 Hari',
-  BV: 'BV • Belum Valid',
-};
-
 export const PriorityBadge: React.FC<{ level: PriorityLevel; compact?: boolean }> = ({
   level,
   compact = false,
-}) => (
-  <span
-    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${PRIORITY_STYLES[level]}`}
-  >
-    {compact ? level : PRIORITY_LABELS[level]}
-  </span>
-);
+}) => {
+  const info = formatPriorityLabel(level);
+  return (
+    <span
+      title={info.slaHint}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${PRIORITY_STYLES[level]}`}
+    >
+      {compact ? (
+        <>
+          <span>{info.title}</span>
+          <span className="font-mono text-[11px] opacity-80">({info.code})</span>
+        </>
+      ) : (
+        <>
+          <span>{info.title}</span>
+          <span className="font-mono text-[11px] opacity-80">• {info.code}</span>
+        </>
+      )}
+    </span>
+  );
+};
 
 const AUDIT_STATUS_STYLES: Record<AuditStatus, string> = {
   DRAFT: 'bg-[#F3F4F6] text-[#374151]',
@@ -42,7 +48,7 @@ export const AuditStatusBadge: React.FC<{ status: AuditStatus }> = ({ status }) 
   <span
     className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${AUDIT_STATUS_STYLES[status]}`}
   >
-    {status.replace(/_/g, ' ')}
+    {formatAuditStatus(status)}
   </span>
 );
 
@@ -57,8 +63,8 @@ const VERIFICATION_STYLES: Record<VerificationStatus, string> = {
 
 export const VerificationBadge: React.FC<{ status: VerificationStatus }> = ({ status }) => (
   <span
-    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-xs font-bold ${VERIFICATION_STYLES[status]}`}
+    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold ${VERIFICATION_STYLES[status]}`}
   >
-    {status}
+    {formatVerificationStatus(status)}
   </span>
 );

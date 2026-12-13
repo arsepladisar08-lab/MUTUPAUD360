@@ -17,6 +17,7 @@ import {
   getStoredSession,
   IS_DEMO_MODE,
   setStoredSession,
+  uploadPrivateEvidence,
 } from './lib/gasClient';
 import {
   isGasSuccess,
@@ -25,6 +26,7 @@ import {
   type AuditLogRecord,
   type AuditRecord,
   type DashboardSummary,
+  type EvidenceFileRecord,
   type MenuId,
   type QueueRecord,
   type RecipeRecord,
@@ -79,6 +81,7 @@ const SettingsPage = React.lazy(() =>
 
 interface PendingPinAction {
   label: string;
+  targetAction: string;
   execute: (pinToken: string) => Promise<void>;
 }
 
@@ -115,6 +118,7 @@ export const App: React.FC = () => {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [schools, setSchools] = useState<SchoolRecord[]>([]);
   const [audits, setAudits] = useState<AuditRecord[]>([]);
+  const [evidences, setEvidences] = useState<EvidenceFileRecord[]>([]);
   const [queues, setQueues] = useState<QueueRecord[]>([]);
   const [recipes, setRecipes] = useState<RecipeRecord[]>([]);
   const [actions, setActions] = useState<ActionItemRecord[]>([]);
@@ -144,7 +148,7 @@ export const App: React.FC = () => {
       const [sumRes, schRes, audRes, queRes, recRes, actRes, cfgRes, logRes] = await Promise.all([
         callGasApi<DashboardSummary>('dashboard.summary', {}, { useCache: true }),
         callGasApi<{ items: SchoolRecord[] }>('schools.list', {}, { useCache: true }),
-        callGasApi<{ items: AuditRecord[] }>('audits.list', {}, { useCache: true }),
+        callGasApi<{ items: AuditRecord[]; evidences?: EvidenceFileRecord[] }>('audits.list', {}, { useCache: true }),
         callGasApi<{ items: QueueRecord[] }>('priority.list', {}, { useCache: true }),
         callGasApi<{ recipes: RecipeRecord[] }>('recipes.bankList', {}, { useCache: true }),
         callGasApi<{ items: ActionItemRecord[] }>('actions.list', {}, { useCache: true }),
@@ -159,6 +163,7 @@ export const App: React.FC = () => {
       if (isGasSuccess(schRes)) setSchools(schRes.data.items);
       if (isGasSuccess(audRes)) {
         setAudits(audRes.data.items);
+        if (Array.isArray(audRes.data.evidences)) setEvidences(audRes.data.evidences);
         if (audRes.data.items.length > 0 && !audRes.data.items.some((a) => a.audit_id === selectedAuditId)) {
           setSelectedAuditId(audRes.data.items[0].audit_id);
         }
@@ -186,7 +191,7 @@ export const App: React.FC = () => {
 
   const handlePinConfirm = async (pin: string) => {
     if (!pendingPin) return;
-    const res = await callGasApi<{ verified: boolean; pin_token: string }>('auth.verifyPin', { pin });
+    const res = await callGasApi<{ verified: boolean; pin_token: string }>('auth.verifyPin', { pin, targetAction: pendingPin.targetAction });
     if (!isGasSuccess(res)) {
       pushToast('error', 'PIN Ditolak', res.error?.message);
       return;
@@ -196,7 +201,7 @@ export const App: React.FC = () => {
     await task.execute(res.data.pin_token);
   };
 
-  const handleLogin = async (payload: { username: string; passphrase: string; role: RoleCode }) => {
+  const handleLogin = async (payload: { email: string; passphrase: string; role?: RoleCode }) => {
     const res = await callGasApi<{ session: UserSession }>('auth.login', payload);
     if (isGasSuccess(res)) {
       setSession(res.data.session);
@@ -228,7 +233,7 @@ export const App: React.FC = () => {
           // ignore
         }
         if (notify) {
-          pushToast('success', 'Peta Mutu (Dashboard) Terbuka', 'Aktivitas utama peran Anda telah selesai.');
+          pushToast('success', 'Ringkasan Mutu Terbuka', 'Aktivitas utama peran Anda telah selesai.');
         }
         return next;
       });
@@ -374,7 +379,6 @@ export const App: React.FC = () => {
                       audits={audits}
                       selectedAuditId={selectedAuditId}
                       onSelectAudit={setSelectedAuditId}
-                      onBack={() => setActiveMenu('M02')}
                       onSaveDraft={async (auditId, qScores, notes, eScores) => {
                         const res = await callGasApi('audits.saveDraft', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
@@ -388,7 +392,7 @@ export const App: React.FC = () => {
                       onSubmitValidation={async (auditId, qScores, notes, eScores) => {
                         const res = await callGasApi('audits.submitValidation', { audit_id: auditId, q_scores: qScores, notes, e_scores: eScores });
                         if (isGasSuccess(res)) {
-                          pushToast('success', 'Diajukan ke Validasi (M06)');
+                          pushToast('success', 'Dikirim untuk Pengesahan Pengawas');
                           markPrimaryActivityComplete(session.role);
                           await refreshAll();
                         } else {
@@ -413,7 +417,6 @@ export const App: React.FC = () => {
                       audits={audits}
                       selectedAuditId={selectedAuditId}
                       onSelectAudit={setSelectedAuditId}
-                      onBack={() => setActiveMenu('M02')}
                       onSaveDraft={async (auditId, hScores) => {
                         const res = await callGasApi('audits.saveDraft', { audit_id: auditId, h_scores: hScores });
                         if (isGasSuccess(res)) {
@@ -433,7 +436,7 @@ export const App: React.FC = () => {
                         }
                       }}
                       onUploadEvidence={async (payload) => {
-                        const res = await callGasApi('file.upload', payload);
+                        const res = await uploadPrivateEvidence(payload);
                         if (isGasSuccess(res)) {
                           pushToast('success', 'Bukti Diunggah (PRIVATE)', `${payload.file_name} tersimpan aman.`);
                         } else {
@@ -447,10 +450,13 @@ export const App: React.FC = () => {
                     <ValidationPage
                       session={session}
                       audits={audits}
+                      evidences={evidences}
+                      selectedAuditId={selectedAuditId}
                       onValidate={async (auditId, decision, reason) => {
                         if (decision === 'APPROVE' && session.role === 'PENGAWAS') {
                           setPendingPin({
                             label: `Validasi Audit ${auditId}`,
+                            targetAction: 'stepup.confirm',
                             execute: async (pinToken) => {
                               const res = await callGasApi(
                                 'audits.validate',
@@ -486,6 +492,7 @@ export const App: React.FC = () => {
                         if (session.role === 'KOORDINATOR') {
                           setPendingPin({
                             label: `Override Antrean ${queueId} ke ${priority}`,
+                            targetAction: 'stepup.confirm',
                             execute: async (pinToken) => {
                               const res = await callGasApi(
                                 'priority.overrideQueue',
@@ -518,6 +525,7 @@ export const App: React.FC = () => {
                     <RecipesPage
                       session={session}
                       recipes={recipes}
+                      focusSchoolId={audits.find((a) => a.audit_id === selectedAuditId)?.school_id}
                       onApproveRecipe={async (recipeId) => {
                         const res = await callGasApi('recipes.approve', { recipe_id: recipeId });
                         if (isGasSuccess(res)) {
@@ -534,6 +542,7 @@ export const App: React.FC = () => {
                     <ActionsPage
                       session={session}
                       actions={actions}
+                      focusSchoolId={audits.find((a) => a.audit_id === selectedAuditId)?.school_id}
                       onUpdateProgress={async (payload) => {
                         const res = await callGasApi('actions.updateProgress', payload);
                         if (isGasSuccess(res)) {
@@ -543,6 +552,15 @@ export const App: React.FC = () => {
                           pushToast('error', 'Gagal Memperbarui Aksi', res.error?.message);
                         }
                       }}
+                      onUploadEvidence={async (payload) => {
+                        const res = await uploadPrivateEvidence(payload);
+                        if (isGasSuccess(res)) {
+                          pushToast('success', 'Berkas Bukti Tersimpan', payload.file_name);
+                          await refreshAll();
+                        } else {
+                          pushToast('error', 'Unggah Bukti Ditolak', res.error?.message);
+                        }
+                      }}
                     />
                   )}
 
@@ -550,6 +568,7 @@ export const App: React.FC = () => {
                     <VerificationPage
                       session={session}
                       actions={actions}
+                      focusSchoolId={audits.find((a) => a.audit_id === selectedAuditId)?.school_id}
                       onSubmitVerification={async (payload) => {
                         const execVerify = async (pinToken?: string) => {
                           const res = await callGasApi('verification.submit', payload, { pinToken });
@@ -563,6 +582,7 @@ export const App: React.FC = () => {
                         if (payload.verification_status === 'V4' && session.role === 'PENGAWAS') {
                           setPendingPin({
                             label: `Tutup Sah V4 untuk ${payload.action_id}`,
+                            targetAction: 'stepup.confirm',
                             execute: execVerify,
                           });
                         } else {
@@ -577,6 +597,7 @@ export const App: React.FC = () => {
                       schools={schools}
                       audits={audits}
                       actions={actions}
+                      focusSchoolId={audits.find((a) => a.audit_id === selectedAuditId)?.school_id}
                       isDemoMode={IS_DEMO_MODE}
                     />
                   )}
@@ -607,7 +628,8 @@ export const App: React.FC = () => {
                       logs={logs}
                       onApproveConfig={async () => {
                         setPendingPin({
-                          label: 'Sahkan Versi Konfigurasi Baru',
+                            label: 'Sahkan Versi Konfigurasi Baru',
+                            targetAction: 'stepup.confirm',
                           execute: async (pinToken) => {
                             const res = await callGasApi(
                               'config.approveVersion',
@@ -625,7 +647,8 @@ export const App: React.FC = () => {
                       }}
                       onPurgeSeed={async () => {
                         setPendingPin({
-                          label: 'Bersihkan Data Uji Awal (Purge Seed)',
+                            label: 'Bersihkan Data Uji Awal (Purge Seed)',
+                            targetAction: 'stepup.confirm',
                           execute: async (pinToken) => {
                             const res = await callGasApi('admin.purgeSeed', {}, { pinToken });
                             if (isGasSuccess(res)) {
@@ -648,7 +671,7 @@ export const App: React.FC = () => {
                         setGuidedFlow(null);
                         markPrimaryActivityComplete(session.role, false);
                         setActiveMenu('M02');
-                        pushToast('success', 'Alur Aktivitas Selesai', 'Peta Mutu (Dashboard) kini terbuka.');
+                        pushToast('success', 'Alur Aktivitas Selesai', 'Ringkasan Mutu kini terbuka.');
                       }}
                     />
                   )}
