@@ -7,7 +7,8 @@ import type { AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu
 interface SettingsPageProps {
   session: UserSession;
   config: AppConfigRecord | null;
-  users: { user_id: string; username: string; full_name: string; role: string; active: boolean }[];
+  users: { user_id: string; username: string; full_name: string; role: string; active: boolean; status?: 'ACTIVE' | 'PENDING' | 'REJECTED'; meta_detail?: string }[];
+  onApproveUser?: (userId: string, decision: 'APPROVE' | 'REJECT') => Promise<void>;
   logs: AuditLogRecord[];
   onApproveConfig: () => Promise<void>;
   onPurgeSeed: () => Promise<void>;
@@ -17,6 +18,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
   session,
   config,
   users,
+  onApproveUser,
   logs,
   onApproveConfig,
   onPurgeSeed,
@@ -140,14 +142,19 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E5E7EB]/60">
-                {users.map((u) => (
+                {users.some((u) => u.status === 'PENDING') && onApproveUser && (
+              <div className="mb-3 rounded-2xl border border-[#F59E0B] bg-[#FEF3C7]/60 p-3.5 text-sm text-[#92400E]">
+                Terdapat <strong>{users.filter((u) => u.status === 'PENDING').length}</strong> permohonan pendaftaran akun baru yang menunggu persetujuan Anda.
+              </div>
+            )}
+            {users.map((u) => (
                   <tr key={u.user_id} className="hover:bg-[#EDE9FE]/30">
                     <td className="py-2.5 font-mono font-bold">{u.username}</td>
                     <td className="py-2.5 font-semibold text-[#111827]">{u.full_name}</td>
                     <td className="py-2.5 font-mono text-xs">{u.role}</td>
                     <td className="py-2.5">
                       <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
-                        {u.active ? 'Aktif' : 'Nonaktif'}
+                        {u.status === 'PENDING' ? 'Menunggu Persetujuan' : u.status === 'REJECTED' ? 'Ditolak' : u.active ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
                   </tr>

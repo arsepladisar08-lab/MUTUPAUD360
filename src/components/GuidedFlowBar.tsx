@@ -17,10 +17,10 @@ export const GUIDED_FLOWS: Record<
   { title: string; badge: string; steps: GuidedStepDef[] }
 > = {
   AUDIT_6_STEP: {
-    title: 'Alur Diagnosis & Pembinaan TK (6 Tahap)',
+    title: 'Alur Pemeriksaan & Pembinaan Satuan PAUD (6 Tahap)',
     badge: 'Alur MVP',
     steps: [
-      { menu: 'M03', shortTitle: '1. Data TK', desc: 'Profil & data satuan' },
+      { menu: 'M03', shortTitle: '1. Satuan PAUD', desc: 'Profil & data satuan' },
       { menu: 'M04', shortTitle: '2. Cek Mutu', desc: '16 indikator QPI & Risiko' },
       { menu: 'M05', shortTitle: '3. Cek Layanan', desc: '8 indikator IKL-PAUD HI' },
       { menu: 'M06', shortTitle: '4. Validasi', desc: 'Kelengkapan & pengesahan' },
@@ -29,7 +29,7 @@ export const GUIDED_FLOWS: Record<
     ],
   },
   KEPALA_SELF_CHECK: {
-    title: 'Alur Swa-Penilaian Satuan TK (2 Tahap)',
+    title: 'Alur Swa-Penilaian Satuan PAUD (2 Tahap)',
     badge: 'Swa-Penilaian',
     steps: [
       { menu: 'M04', shortTitle: '1. Cek Mutu (QPI)', desc: 'Isi 16 indikator & risiko' },

@@ -1,22 +1,26 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, ClipboardList, Save } from 'lucide-react';
+import { CheckCircle2, ClipboardList, Lightbulb, Printer, Save } from 'lucide-react';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
+import { PrintFormalFooter, PrintFormalHeader } from '../components/PrintFormalHeader';
 import { VerificationBadge } from '../components/PriorityBadge';
 import {
   PrivateEvidenceUploader,
   type UploadedEvidenceMeta,
 } from '../components/PrivateEvidenceUploader';
 import { calculateCRT } from '../lib/mutuEngine';
-import {
-  formatExecutionStatus,
-  formatPercentId,
-} from '../lib/plainLanguage';
-import type { ActionItemRecord, ExecutionStatus, UserSession } from '../types/mutu';
+import { formatExecutionStatus, formatPercentId } from '../lib/plainLanguage';
+import type {
+  ActionItemRecord,
+  ExecutionStatus,
+  RecipeRecord,
+  UserSession,
+} from '../types/mutu';
 
 interface ActionsPageProps {
   session: UserSession;
   actions: ActionItemRecord[];
+  recipes?: RecipeRecord[];
   focusSchoolId?: string;
   onUpdateProgress: (payload: {
     action_id: string;
@@ -46,6 +50,7 @@ const EXECUTION_STATUSES: ExecutionStatus[] = [
 export const ActionsPage: React.FC<ActionsPageProps> = ({
   session,
   actions,
+  recipes = [],
   focusSchoolId,
   onUpdateProgress,
   onUploadEvidence,
@@ -91,6 +96,13 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
     }
   }, [selected?.action_id]);
 
+  // Saran langkah perbaikan (dari Resep Mutu yang disatukan ke Rencana 30 Hari)
+  const schoolRecipe = useMemo(() => {
+    const sid = selected?.school_id ?? focusSchoolId;
+    if (!sid) return recipes[0];
+    return recipes.find((r) => r.school_id === sid) ?? recipes[0];
+  }, [recipes, selected?.school_id, focusSchoolId]);
+
   const canEdit = session.role === 'KEPALA_TK' || session.role === 'PENGAWAS';
   const crt = useMemo(() => calculateCRT(actions), [actions]);
   const submittedOrDoneCount = actions.filter(
@@ -108,50 +120,96 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
       base64_data: meta.base64Data,
       pii_checked: meta.piiChecked,
     });
-    // Do NOT silently change status on upload; let the user confirm with Simpan Kemajuan
     setAttachedFileName(meta.fileName);
   };
 
   return (
     <div className="space-y-6">
-      <PageHeroHeading
-        prefix="Rencana"
-        highlight="30 hari"
-        highlightClass="bg-[#BBF7D0]"
-        subtitle="Catat kemajuan pelaksanaan perbaikan di satuan TK dan lampirkan bukti pendukung sebelum diperiksa pengawas."
-      />
+      <div className="no-print">
+        <PageHeroHeading
+          prefix="Rencana"
+          highlight="perbaikan 30 hari"
+          highlightClass="bg-[#BBF7D0]"
+          subtitle="Lihat saran perbaikan untuk satuan PAUD, catat kemajuan pelaksanaan, dan lampirkan bukti sebelum diperiksa pengawas."
+          rightSlot={
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-[#1F2937]"
+            >
+              <Printer className="h-4 w-4" />
+              Cetak Rencana (PDF)
+            </motion.button>
+          }
+        />
+      </div>
 
-      {/* Real summary metrics (no static fake chart or made-up progress weights) */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      {/* Formal PDF Print Container */}
+      <div className="print-only">
+        <PrintFormalHeader
+          documentTitle="Rencana Perbaikan 30 Hari Satuan PAUD"
+          documentSubtitle="Daftar kegiatan perbaikan prioritas beserta saran langkah tindak lanjut."
+          documentCode="REN-30H-2026"
+        />
+      </div>
+
+      <div className="no-print grid gap-4 sm:grid-cols-3">
         <div className="stitch-bento-card bg-[#DCFCE7] p-5">
           <p className="text-xs font-extrabold uppercase text-[#15803D]">Total Rencana Aktif</p>
           <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
-            {actions.length} rencana
+            {actions.length} kegiatan
           </p>
           <p className="mt-1 text-xs text-[#14532D]">
-            {submittedOrDoneCount} rencana sudah mengirim bukti atau selesai
+            {submittedOrDoneCount} kegiatan sudah mengirim bukti atau selesai
           </p>
         </div>
         <div className="stitch-bento-card bg-[#FEF3C7] p-5">
-          <p className="text-xs font-extrabold uppercase text-[#92400E]">Capaian Tindak Lanjut</p>
+          <p className="text-xs font-extrabold uppercase text-[#92400E]">
+            Capaian Penyelesaian
+          </p>
           <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
             {crt.crt_percent !== null ? formatPercentId(crt.crt_percent) : 'Belum ada'}
           </p>
-          <p className="mt-1 text-xs text-[#374151]">
-            Dihitung dari hasil pemeriksaan pengawas (CRT)
-          </p>
+          <p className="mt-1 text-xs text-[#374151]">Berdasarkan hasil pemeriksaan pengawas</p>
         </div>
         <div className="stitch-bento-card bg-[#EDE9FE] p-5">
-          <p className="text-xs font-extrabold uppercase text-[#5B21B6]">Terbukti Efektif</p>
+          <p className="text-xs font-extrabold uppercase text-[#5B21B6]">Terbukti Berhasil</p>
           <p className="mt-1 font-mono text-3xl font-extrabold text-[#111827] tabular-nums">
-            {crt.v4_closed_count} rencana
+            {crt.v4_closed_count} kegiatan
           </p>
-          <p className="mt-1 text-xs text-[#374151]">Sudah dinyatakan tuntas oleh pengawas (V4)</p>
+          <p className="mt-1 text-xs text-[#374151]">Sudah dinyatakan tuntas oleh pengawas</p>
         </div>
       </div>
 
+      {/* Merged Recommended Improvement Steps (formerly separate Resep Mutu page) */}
+      {schoolRecipe && (schoolRecipe.approved_items.length > 0 || schoolRecipe.system_items.length > 0) && (
+        <section className="rounded-[26px] border border-[#D8D0FF] bg-[#EDE9FE]/45 p-5 shadow-soft">
+          <div className="flex items-center gap-2 text-[#4C1D95]">
+            <Lightbulb className="h-5 w-5" />
+            <h2 className="text-base font-extrabold text-[#111827]">
+              Saran Langkah Perbaikan untuk {schoolRecipe.school_name}
+            </h2>
+          </div>
+          <p className="mt-1 text-sm text-[#374151]">
+            Gunakan saran di bawah ini sebagai panduan pelaksanaan kegiatan perbaikan selama 30 hari.
+          </p>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+            {(schoolRecipe.approved_items.length > 0 ? schoolRecipe.approved_items : schoolRecipe.system_items).map((item) => (
+              <div
+                key={item.code}
+                className="rounded-2xl border border-white/80 bg-white p-3.5 text-sm shadow-sm"
+              >
+                <p className="font-extrabold text-[#111827]">{item.title}</p>
+                <p className="mt-1 text-xs text-[#4B5563]">{item.action_summary}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-12">
-        <section className="space-y-2.5 lg:col-span-5">
+        <section className="no-print space-y-2.5 lg:col-span-5">
           {orderedActions.map((a) => {
             const active = selected?.action_id === a.action_id;
             return (
@@ -168,11 +226,9 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                     : 'border-[#E5E7EB] bg-white text-[#111827] hover:bg-[#DCFCE7]/50'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="text-sm font-extrabold">{a.title}</p>
-                </div>
+                <p className="text-sm font-extrabold">{a.title}</p>
                 <p className={`mt-1 text-xs ${active ? 'text-[#BBF7D0]' : 'text-[#4B5563]'}`}>
-                  Status pekerjaan TK: <strong>{formatExecutionStatus(a.execution_status)}</strong>
+                  Status satuan PAUD: <strong>{formatExecutionStatus(a.execution_status)}</strong>
                 </p>
                 <div className="mt-2">
                   <VerificationBadge status={a.verification_status} />
@@ -189,7 +245,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                 <div>
                   <h3 className="text-lg font-extrabold text-[#111827]">{selected.title}</h3>
                   <p className="mt-1 text-sm text-[#4B5563]">
-                    Pelaksana: <strong>{selected.executor_name}</strong> • Tenggat:{' '}
+                    Pelaksana: <strong>{selected.executor_name}</strong> • Batas waktu:{' '}
                     <span className="font-mono">{selected.due_date}</span>
                   </p>
                 </div>
@@ -201,9 +257,9 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                 </div>
               </div>
 
-              <div>
+              <div className="no-print">
                 <p className="mb-2 text-sm font-extrabold text-[#111827]">
-                  Status Pekerjaan Satuan TK
+                  Status Pekerjaan Satuan PAUD
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {EXECUTION_STATUSES.map((st) => {
@@ -241,18 +297,18 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                   disabled={!canEdit}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Tuliskan kegiatan perbaikan yang sudah dilakukan dan hasilnya (tanpa data pribadi anak)..."
+                  placeholder="Tuliskan kegiatan perbaikan yang sudah dilakukan beserta hasilnya (tanpa data pribadi anak)..."
                   className="mt-1.5 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] p-3 text-sm text-[#111827] outline-none focus:border-[#15803D] focus:bg-white"
                 />
               </div>
 
-              <div>
+              <div className="no-print">
                 <p className="mb-2 text-sm font-extrabold text-[#111827]">
                   Lampirkan Berkas Bukti (Opsional)
                 </p>
                 <PrivateEvidenceUploader
                   disabled={!canEdit}
-                  helperText="Mengunggah berkas tidak mengubah status secara otomatis. Tekan tombol Simpan Kemajuan di bawah setelah selesai."
+                  helperText="Mengunggah berkas tidak mengubah status secara otomatis. Tekan tombol Simpan Kemajuan setelah selesai."
                   onUpload={handleEvidenceUpload}
                 />
                 {attachedFileName && (
@@ -264,7 +320,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
               </div>
 
               {canEdit && (
-                <div className="flex justify-end pt-2">
+                <div className="no-print flex justify-end pt-2">
                   <motion.button
                     type="button"
                     disabled={saving}
@@ -298,6 +354,8 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
           )}
         </section>
       </div>
+
+      <PrintFormalFooter />
     </div>
   );
 };

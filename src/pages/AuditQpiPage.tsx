@@ -214,8 +214,8 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   const originLabel =
     (current.audit_origin ?? (current.created_by_role === 'KEPALA_TK' ? 'SELF_ASSESSMENT' : 'SUPERVISOR_AUDIT')) ===
     'SELF_ASSESSMENT'
-      ? 'Swa-Penilaian Kepala TK'
-      : 'Audit Resmi Pengawas';
+      ? 'Penilaian Mandiri Kepala Satuan PAUD'
+      : 'Pemeriksaan Resmi Pengawas';
 
   const filledTotal = QPI_INDICATORS.filter((ind) => localScores[ind.code] !== undefined).length;
 
@@ -289,7 +289,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div className="space-y-1.5">
           <label htmlFor="qpi-audit-select" className="block text-[11px] font-bold uppercase text-[#6B7280]">
-            Pilih Satuan TK
+            Pilih Satuan PAUD
           </label>
           <select
             id="qpi-audit-select"
@@ -326,7 +326,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
             {describeIkmGap(liveIkm.ikm_raw)}
           </p>
           <p className="font-mono text-xs font-semibold text-[#111827]/80">
-            IKM {formatDecimalId(liveIkm.ikm_raw)} • {filledTotal}/16 indikator terisi
+            Nilai {formatDecimalId(liveIkm.ikm_raw)} • {filledTotal}/16 indikator terisi
           </p>
         </motion.div>
       </div>
@@ -448,7 +448,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         })}
       </StaggerContainer>
 
-      {/* PRD Bab 12 #3: Dedicated Risk Check Panel (E01, E02, E07, E08) */}
+      {/* PRD Bab 12 #3: Dedicated Risk Check Panel */}
       <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] pb-3.5">
           <div className="flex items-center gap-2">
@@ -457,10 +457,10 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
             </span>
             <div>
               <h3 className="text-sm font-extrabold text-[#111827]">
-                Pemeriksaan Risiko Khusus (E01, E02, E07, E08)
+                Pemeriksaan Risiko Khusus
               </h3>
               <p className="text-xs text-[#6B7280]">
-                Skor 0 (aman) hingga 3 (kritis). Nilai E01=3 atau E02=3 langsung memicu Prioritas P0.
+                Skor 0 (aman) hingga 3 (kritis). Temuan keselamatan atau perlindungan anak berat akan langsung ditandai Darurat.
               </p>
             </div>
           </div>
@@ -472,7 +472,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-4 py-1.5 text-xs font-bold text-white hover:bg-[#B91C1C]"
             >
               <AlertOctagon className="h-3.5 w-3.5" />
-              {showP0Box ? 'Tutup Form P0' : 'Eskalasi P0 Segera'}
+              {showP0Box ? 'Tutup Formulir Darurat' : 'Tandai Darurat Segera'}
             </motion.button>
           )}
         </div>
@@ -549,7 +549,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
               }}
               className="rounded-full bg-[#DC2626] px-4 py-2 text-xs font-bold text-white hover:bg-[#B91C1C]"
             >
-              Konfirmasi Eskalasi P0
+              Konfirmasi Status Darurat
             </button>
           </div>
         )}
@@ -557,7 +557,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
 
       <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <label htmlFor="qpi-notes" className="block text-xs font-extrabold text-[#111827]">
-          Catatan Observasi Lapangan (Agregat Tanpa PII Anak)
+          Catatan Observasi Lapangan (Tanpa Data Pribadi Anak)
         </label>
         <textarea
           id="qpi-notes"

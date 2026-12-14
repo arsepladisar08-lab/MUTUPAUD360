@@ -12,20 +12,18 @@ import {
   FileBarChart2,
   Flame,
   HeartPulse,
-  LayoutDashboard,
   ListChecks,
   Lock,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  Pill,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
 import { ROLE_METADATA } from '../data/srsMasterData';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-import { PAGE_LABELS } from '../lib/plainLanguage';
+import { PAGE_LABELS, ROLE_LABELS } from '../lib/plainLanguage';
 import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type { MenuId, UserSession } from '../types/mutu';
 import { BrandLogo } from './BrandLogo';
@@ -42,13 +40,11 @@ export interface NavItemDef {
 
 export const NAV_ITEMS: NavItemDef[] = [
   { id: 'M00', label: PAGE_LABELS.M00, shortLabel: PAGE_LABELS.M00, group: 'Utama', icon: Compass, tileBg: 'bg-[#EDE9FE]' },
-  { id: 'M02', label: PAGE_LABELS.M02, shortLabel: PAGE_LABELS.M02, group: 'Utama', icon: LayoutDashboard, tileBg: 'bg-[#D8D0FF]' },
   { id: 'M03', label: PAGE_LABELS.M03, shortLabel: PAGE_LABELS.M03, group: 'Utama', icon: Building2, tileBg: 'bg-[#F3BCEB]' },
   { id: 'M04', label: PAGE_LABELS.M04, shortLabel: PAGE_LABELS.M04, group: 'Diagnosis & Validasi', icon: ClipboardCheck, tileBg: 'bg-[#D8D0FF]' },
   { id: 'M05', label: PAGE_LABELS.M05, shortLabel: PAGE_LABELS.M05, group: 'Diagnosis & Validasi', icon: HeartPulse, tileBg: 'bg-[#BBF7D0]' },
   { id: 'M06', label: PAGE_LABELS.M06, shortLabel: PAGE_LABELS.M06, group: 'Diagnosis & Validasi', icon: ShieldCheck, tileBg: 'bg-[#FDE68A]' },
   { id: 'M07', label: PAGE_LABELS.M07, shortLabel: PAGE_LABELS.M07, group: 'Bina & Tindak Lanjut', icon: SlidersHorizontal, tileBg: 'bg-[#F3BCEB]' },
-  { id: 'M08', label: PAGE_LABELS.M08, shortLabel: PAGE_LABELS.M08, group: 'Bina & Tindak Lanjut', icon: Pill, tileBg: 'bg-[#EDE9FE]' },
   { id: 'M09', label: PAGE_LABELS.M09, shortLabel: PAGE_LABELS.M09, group: 'Bina & Tindak Lanjut', icon: ListChecks, tileBg: 'bg-[#BBF7D0]' },
   { id: 'M10', label: PAGE_LABELS.M10, shortLabel: PAGE_LABELS.M10, group: 'Bina & Tindak Lanjut', icon: CheckSquare, tileBg: 'bg-[#FDE68A]' },
   { id: 'M11', label: PAGE_LABELS.M11, shortLabel: PAGE_LABELS.M11, group: 'Tata Kelola', icon: Award, tileBg: 'bg-[#D8D0FF]' },
@@ -59,7 +55,7 @@ export const NAV_ITEMS: NavItemDef[] = [
 interface AppShellProps {
   session: UserSession;
   activeMenu: MenuId;
-  dashboardUnlocked: boolean;
+  dashboardUnlocked?: boolean;
   pendingAlertCount?: number;
   priorityPillText?: string;
   alertSummary?: string;
@@ -71,7 +67,7 @@ interface AppShellProps {
 export const AppShell: React.FC<AppShellProps> = ({
   session,
   activeMenu,
-  dashboardUnlocked,
+  dashboardUnlocked: _dashboardUnlocked,
   pendingAlertCount = 0,
   priorityPillText,
   alertSummary = 'Semua antrean pembinaan terpantau aman.',
@@ -84,7 +80,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(false);
   const { canInstall, promptInstall } = usePwaInstall();
-  const roleMeta = ROLE_METADATA[session.role];
+  const roleMeta = { ...ROLE_METADATA[session.role], label: ROLE_LABELS[session.role] };
 
   // Strict per-role menu filtering (unauthorized pages are completely hidden)
   const allowedMenus = ROLE_ALLOWED_MENUS[session.role];
@@ -119,7 +115,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 {groupItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeMenu === item.id;
-                  const isLockedDashboard = item.id === 'M02' && !dashboardUnlocked;
+                  const isLockedDashboard = false;
                   return (
                     <button
                       key={item.id}

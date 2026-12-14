@@ -13,7 +13,7 @@ const PRIORITY_STYLES: Record<PriorityLevel, string> = {
 
 export const PriorityBadge: React.FC<{ level: PriorityLevel; compact?: boolean }> = ({
   level,
-  compact = false,
+  compact: _compact = false,
 }) => {
   const info = formatPriorityLabel(level);
   return (
@@ -21,17 +21,7 @@ export const PriorityBadge: React.FC<{ level: PriorityLevel; compact?: boolean }
       title={info.slaHint}
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold ${PRIORITY_STYLES[level]}`}
     >
-      {compact ? (
-        <>
-          <span>{info.title}</span>
-          <span className="font-mono text-[11px] opacity-80">({info.code})</span>
-        </>
-      ) : (
-        <>
-          <span>{info.title}</span>
-          <span className="font-mono text-[11px] opacity-80">• {info.code}</span>
-        </>
-      )}
+      <span>{info.title}</span>
     </span>
   );
 };

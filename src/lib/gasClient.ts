@@ -40,6 +40,7 @@ import {
 
 export const CONTRACT_ACTIONS = [
   'auth.login',
+  'auth.register',
   'auth.logout',
   'auth.verifyPin',
   'demo.switchRole',
@@ -74,6 +75,7 @@ export const CONTRACT_ACTIONS = [
   'config.get',
   'config.approveVersion',
   'users.manage',
+  'users.approve',
   'assignments.manage',
   'regions.import',
   'auditLog.list',
@@ -150,7 +152,7 @@ interface SimStore {
   evidences: EvidenceFileRecord[];
   logs: AuditLogRecord[];
   config: AppConfigRecord;
-  users: { user_id: string; username: string; full_name: string; role: RoleCode; active: boolean }[];
+  users: { user_id: string; username: string; full_name: string; role: RoleCode; active: boolean; status?: 'ACTIVE' | 'PENDING' | 'REJECTED'; meta_detail?: string }[];
   assignments: { assignment_id: string; user_name: string; role: RoleCode; scope: string }[];
 }
 
@@ -311,6 +313,56 @@ function handleSimulatedAction<T>(
   simStore.session = activeSession;
 
   switch (action) {
+    case 'auth.register': {
+      const role = (payload.role as RoleCode) || 'KEPALA_TK';
+      if (role === 'ADMIN_DISPENDIK') {
+        return simErr('FORBIDDEN', 'Akun Admin Dinas hanya dapat dibuat oleh Admin utama.');
+      }
+      const email = String(payload.email || '').trim().toLowerCase();
+      const fullName = String(payload.full_name || '').trim();
+      const passphrase = String(payload.passphrase || '');
+      if (!email || !email.includes('@') || !fullName || passphrase.length < 12) {
+        return simErr('VALIDATION_ERROR', 'Nama lengkap, email yang valid, dan kata sandi minimal 12 karakter wajib diisi.');
+      }
+      if (simStore.users.some((u) => u.username.toLowerCase() === email)) {
+        return simErr('CONFLICT', 'Alamat email ini sudah terdaftar.');
+      }
+      const userId = `USR-REG-${String(simStore.users.length + 1).padStart(3, '0')}`;
+      const detailParts = [
+        payload.jenjang ? `Jenjang: ${String(payload.jenjang)}` : '',
+        payload.school_name ? `Lembaga: ${String(payload.school_name)}` : '',
+        payload.npsn ? `NPSN: ${String(payload.npsn)}` : '',
+        payload.nip ? `NIP: ${String(payload.nip)}` : '',
+        payload.district_name ? `Wilayah: ${String(payload.district_name)}` : '',
+        payload.jabatan ? `Jabatan: ${String(payload.jabatan)}` : '',
+        payload.whatsapp ? `WA: ${String(payload.whatsapp)}` : '',
+      ].filter(Boolean);
+      simStore.users.unshift({
+        user_id: userId,
+        username: email,
+        full_name: fullName,
+        role,
+        active: false,
+        status: 'PENDING',
+        meta_detail: detailParts.join(' • '),
+      });
+      appendSimLog('auth.register', 'users', userId, 'SUCCESS', `Pendaftaran akun baru (${role}) menunggu persetujuan Admin`);
+      return simOk({ user_id: userId, status: 'PENDING' } as unknown as T);
+    }
+    case 'users.approve': {
+      if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
+        return simErr('FORBIDDEN', 'Hanya Admin Dinas Pendidikan yang dapat menyetujui pendaftaran akun.');
+      }
+      const targetId = String(payload.user_id || '');
+      const decision = String(payload.decision || 'APPROVE').toUpperCase();
+      simStore.users = simStore.users.map((u) =>
+        u.user_id === targetId
+          ? { ...u, active: decision !== 'REJECT', status: decision === 'REJECT' ? 'REJECTED' : 'ACTIVE' }
+          : u
+      );
+      appendSimLog('users.approve', 'users', targetId, 'SUCCESS', `Pendaftaran akun: ${decision}`);
+      return simOk({ user_id: targetId, status: decision === 'REJECT' ? 'REJECTED' : 'ACTIVE' } as unknown as T);
+    }
     case 'auth.login': {
       const email = String(payload.email || payload.username || '').trim().toLowerCase();
       const emailToRole: Record<string, RoleCode> = {

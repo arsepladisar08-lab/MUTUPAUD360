@@ -1,10 +1,19 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Download, FileSpreadsheet, Printer, ShieldAlert } from 'lucide-react';
-import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
+import { FileSpreadsheet, Printer } from 'lucide-react';
+import { PageHeroHeading } from '../components/MotionPrimitives';
+import { PrintFormalFooter, PrintFormalHeader } from '../components/PrintFormalHeader';
 import { PriorityBadge } from '../components/PriorityBadge';
-import { APP_DISCLAIMERS } from '../data/srsMasterData';
-import { IS_LIVE_BACKEND } from '../lib/gasClient';
+import {
+  ACTIVE_CYCLE_LABEL,
+  describeIklService,
+  describeIkmGap,
+  formatAuditStatus,
+  formatDecimalId,
+  formatOverdueLabel,
+  formatPercentId,
+  ROLE_LABELS,
+} from '../lib/plainLanguage';
 import type { AuditRecord, QueueRecord, UserSession } from '../types/mutu';
 
 interface ReportsPageProps {
@@ -12,218 +21,180 @@ interface ReportsPageProps {
   audits: AuditRecord[];
   queues: QueueRecord[];
   isDemoMode: boolean;
-  onLogExport: (format: 'CSV' | 'EXCEL_CSV' | 'PDF_PRINT') => Promise<void>;
+  onLogExport: (format: 'EXCEL_CSV' | 'PDF_PRINT') => Promise<void>;
 }
 
 export const ReportsPage: React.FC<ReportsPageProps> = ({
   session,
   audits,
   queues,
-  isDemoMode: _isDemoMode,
   onLogExport,
 }) => {
-  const canExport = session.role !== 'KEPALA_TK';
-  const generatedLabel = new Date().toLocaleString('id-ID', {
-    dateStyle: 'long',
-    timeStyle: 'short',
-  });
-
-  const downloadCsv = async (format: 'CSV' | 'EXCEL_CSV') => {
-    await onLogExport(format);
+  const downloadExcelCsv = async () => {
     const header = [
-      'audit_id',
-      'school_id',
-      'npsn',
-      'school_name',
-      'district_name',
-      'status',
-      'priority_level',
-      'ikm_display',
-      'ikl_display',
-      'low_ikl_count',
-      'wt_days',
-      'overdue_days',
-      'e05_score',
+      'Nama Satuan PAUD',
+      'Status Penilaian',
+      'Nilai Masalah Mutu',
+      'Kategori Mutu',
+      'Kelengkapan Layanan (%)',
+      'Kategori Layanan',
+      'Tingkat Pembinaan',
+      'Status Waktu',
     ].join(',');
 
     const rows = audits.map((a) => {
-      const q = queues.find((item) => item.audit_id === a.audit_id);
+      const q = queues.find((item) => item.school_id === a.school_id);
+      const statusWaktu = q
+        ? formatOverdueLabel(q.overdue_days, q.wt_days ?? 0, q.sla_days ?? 60)
+        : 'Belum masuk antrean';
       return [
-        a.audit_id,
-        a.school_id,
-        a.npsn,
         `"${a.school_name.replace(/"/g, '""')}"`,
-        a.district_name,
-        a.status,
-        a.priority_level,
-        a.ikm_display,
-        a.ikl_display,
-        a.low_ikl_count,
-        q?.wt_days ?? '',
-        q?.overdue_days ?? '',
-        q?.e05_score ?? '',
+        `"${formatAuditStatus(a.status)}"`,
+        `"${formatDecimalId(a.ikm_raw)}"`,
+        `"${describeIkmGap(a.ikm_raw)}"`,
+        `"${formatPercentId(a.ikl_raw)}"`,
+        `"${describeIklService(a.ikl_raw)}"`,
+        `"${a.priority_level}"`,
+        `"${statusWaktu}"`,
       ].join(',');
     });
 
-    const content =
-      (format === 'EXCEL_CSV' ? '\uFEFF' : '') + [header, ...rows].join('\n');
+    const content = '\uFEFF' + [header, ...rows].join('\n');
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `mutu-paud-360-laporan-agregat.csv`;
+    link.download = `laporan_mutu_paud_360_excel.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+
+    await onLogExport('EXCEL_CSV');
   };
 
   const handlePrint = async () => {
     await onLogExport('PDF_PRINT');
-    setTimeout(() => {
-      window.print();
-    }, 120);
+    window.print();
   };
 
   return (
     <div className="space-y-6">
       <div className="no-print">
         <PageHeroHeading
-          prefix="Pusat"
-          highlight="laporan agregat"
+          prefix="Laporan &"
+          highlight="unduhan resmi"
           highlightClass="bg-[#FCE7F3]"
-          subtitle="Setiap ekspor menyertakan periode, versi rumus DISPENDIK-02-v1.0, dan waktu generasi laporan."
+          subtitle="Unduh rekapitulasi mutu satuan PAUD (PAUD, KB, dan TK) dalam format Excel atau cetak dokumen resmi PDF."
         />
       </div>
 
-      {!canExport && (
-        <div className="no-print flex items-start gap-2.5 rounded-[26px] border border-[#FCA5A5] bg-[#FEF2F2] p-4 text-xs text-[#991B1B]">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          <p>
-            Ekspor laporan agregat lintas kecamatan hanya tersedia untuk peran{' '}
-            <strong>Admin Dispendik, Koordinator, Pengawas, atau Pimpinan</strong>. Kepala TK dapat
-            mencetak Paspor Mutu sekolah sendiri melalui halaman <strong>Paspor Mutu</strong>.
-          </p>
-        </div>
-      )}
-
-      <section className="no-print rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <motion.button
-            type="button"
-            whileHover={{ y: -4, scale: 1.015 }}
-            whileTap={{ scale: 0.97 }}
-            transition={SPRING_SNAPPY}
-            disabled={!canExport}
-            onClick={() => void downloadCsv('CSV')}
-            className="flex flex-col items-start rounded-[26px] bg-[#D8D0FF] p-5 text-left shadow-soft disabled:opacity-50"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#111827]">
-              <Download className="h-5 w-5" />
-            </span>
-            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh CSV Standar</p>
-            <p className="mt-1 text-xs text-[#111827]/75">
-              Siap olah analitik + header metadata SRS.
-            </p>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -4, scale: 1.015 }}
-            whileTap={{ scale: 0.97 }}
-            transition={SPRING_SNAPPY}
-            disabled={!canExport}
-            onClick={() => void downloadCsv('EXCEL_CSV')}
-            className="flex flex-col items-start rounded-[26px] bg-[#BBF7D0] p-5 text-left shadow-soft disabled:opacity-50"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#15803D]">
-              <FileSpreadsheet className="h-5 w-5" />
-            </span>
-            <p className="mt-4 text-sm font-extrabold text-[#111827]">Unduh CSV untuk Excel</p>
-            <p className="mt-1 text-xs text-[#111827]/75">
-              Langsung rapi dibuka di Microsoft Excel.
-            </p>
-          </motion.button>
-
-          <motion.button
-            type="button"
-            whileHover={{ y: -4, scale: 1.015 }}
-            whileTap={{ scale: 0.97 }}
-            transition={SPRING_SNAPPY}
-            disabled={!canExport}
-            onClick={() => void handlePrint()}
-            className="flex flex-col items-start rounded-[26px] bg-[#F3BCEB] p-5 text-left shadow-soft disabled:opacity-50"
-          >
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#111827]">
-              <Printer className="h-5 w-5" />
-            </span>
-            <p className="mt-4 text-sm font-extrabold text-[#111827]">Cetak Ringkasan PDF</p>
-            <p className="mt-1 text-xs text-[#111827]/75">
-              Cetak tabel rekap lintas kecamatan siap arsip PDF.
-            </p>
-          </motion.button>
-        </div>
-      </section>
-
-      {/* Printable Executive Aggregate Report Table */}
-      <article className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+      {/* Only 2 export options: CSV untuk Excel & Cetak Laporan PDF */}
+      <div className="no-print grid gap-4 sm:grid-cols-2">
+        <motion.button
+          type="button"
+          whileHover={{ y: -3 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => void downloadExcelCsv()}
+          className="stitch-bento-card flex flex-col justify-between border border-[#E5E7EB] bg-white p-6 text-left shadow-soft hover:bg-[#DCFCE7]/40"
+        >
           <div>
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#6B7280]">
-              MUTU PAUD 360+ • VERSI RUMUS DISPENDIK-02-v1.0
-            </p>
-            <h2 className="mt-1 text-base font-extrabold text-[#111827]">
-              Rekapitulasi Agregat Mutu &amp; Prioritas Bina Satuan TK
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DCFCE7] text-[#15803D]">
+              <FileSpreadsheet className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-base font-extrabold text-[#111827]">
+              Unduh CSV untuk Excel
             </h2>
-            <p className="mt-0.5 text-xs text-[#6B7280]">
-              Periode Siklus Q4 2026 • Dicetak: {generatedLabel} • Sumber:{' '}
-              {IS_LIVE_BACKEND ? 'DATA_RIIL' : 'DATA_UJI'}
+            <p className="mt-1 text-sm text-[#4B5563]">
+              Berkas tabel siap dibuka langsung di Microsoft Excel atau Google Sheets dengan kolom
+              berbahasa Indonesia yang rapi.
             </p>
           </div>
-          <span className="rounded-full bg-[#EDE9FE] px-3 py-1 font-mono text-xs font-extrabold text-[#111827]">
-            {audits.length} Satuan TK
+          <span className="mt-4 inline-flex w-fit rounded-full bg-[#15803D] px-4 py-1.5 text-xs font-bold text-white">
+            Unduh Berkas Excel (.csv)
           </span>
+        </motion.button>
+
+        <motion.button
+          type="button"
+          whileHover={{ y: -3 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => void handlePrint()}
+          className="stitch-bento-card flex flex-col justify-between border border-[#E5E7EB] bg-white p-6 text-left shadow-soft hover:bg-[#EDE9FE]/40"
+        >
+          <div>
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EDE9FE] text-[#5B21B6]">
+              <Printer className="h-6 w-6" />
+            </div>
+            <h2 className="mt-4 text-base font-extrabold text-[#111827]">
+              Cetak Laporan Formal (PDF)
+            </h2>
+            <p className="mt-1 text-sm text-[#4B5563]">
+              Mencetak rekapitulasi lengkap berformat dokumen resmi A4 dengan kop MUTU PAUD 360+ dan
+              kolom pengesahan.
+            </p>
+          </div>
+          <span className="mt-4 inline-flex w-fit rounded-full bg-[#111827] px-4 py-1.5 text-xs font-bold text-white">
+            Cetak / Simpan PDF
+          </span>
+        </motion.button>
+      </div>
+
+      {/* Printable Formal Report Section */}
+      <article className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
+        <PrintFormalHeader
+          documentTitle="Laporan Rekapitulasi Mutu & Pembinaan Satuan PAUD"
+          documentSubtitle={`Ringkasan kondisi mutu pendidikan dan kelengkapan layanan anak seluruh jenjang (PAUD, KB, dan TK) — ${ACTIVE_CYCLE_LABEL}.`}
+          documentCode="LAP-MP360-2026"
+          scopeLabel={`Dicetak oleh: ${session.full_name} (${ROLE_LABELS[session.role]})`}
+        />
+
+        <div className="no-print mb-4 border-b border-[#E5E7EB] pb-3">
+          <h2 className="text-lg font-extrabold text-[#111827]">
+            Pratinjau Rekapitulasi Satuan PAUD ({ACTIVE_CYCLE_LABEL})
+          </h2>
+          <p className="text-sm text-[#4B5563]">
+            Tabel di bawah ini otomatis diformat dengan kop resmi MUTU PAUD 360+ saat dicetak ke PDF.
+          </p>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[600px] text-left text-xs">
-            <thead>
-              <tr className="border-b border-[#E5E7EB] text-[11px] uppercase tracking-wider text-[#6B7280]">
-                <th className="py-2.5 pr-3">Satuan TK</th>
-                <th className="px-2 py-2.5">Kecamatan</th>
-                <th className="px-2 py-2.5">Prioritas</th>
-                <th className="px-2 py-2.5 text-right">IKM</th>
-                <th className="px-2 py-2.5 text-right">IKL</th>
-                <th className="px-2 py-2.5 text-right">WT / Overdue</th>
-                <th className="py-2.5 pl-2 text-right">E05</th>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-[#F7F8FC] text-xs uppercase text-[#374151]">
+              <tr>
+                <th className="px-4 py-3">No.</th>
+                <th className="px-4 py-3">Nama Satuan PAUD</th>
+                <th className="px-4 py-3">Kondisi Mutu</th>
+                <th className="px-4 py-3">Layanan Anak</th>
+                <th className="px-4 py-3">Status Penilaian</th>
+                <th className="px-4 py-3">Prioritas &amp; Waktu</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E5E7EB]/70">
-              {audits.map((a) => {
-                const q = queues.find((item) => item.audit_id === a.audit_id);
+            <tbody className="divide-y divide-[#E5E7EB]">
+              {audits.map((a, idx) => {
+                const q = queues.find((item) => item.school_id === a.school_id);
                 return (
                   <tr key={a.audit_id}>
-                    <td className="py-2.5 pr-3">
-                      <p className="font-extrabold text-[#111827]">{a.school_name}</p>
-                      <p className="font-mono text-[10px] text-[#6B7280]">{a.npsn}</p>
+                    <td className="px-4 py-3 font-mono text-xs">{idx + 1}</td>
+                    <td className="px-4 py-3 font-bold text-[#111827]">{a.school_name}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#111827]">{describeIkmGap(a.ikm_raw)}</p>
+                      <p className="text-xs text-[#6B7280]">Nilai: {formatDecimalId(a.ikm_raw)}</p>
                     </td>
-                    <td className="px-2 py-2.5 text-[#374151]">{a.district_name}</td>
-                    <td className="px-2 py-2.5">
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-[#15803D]">{describeIklService(a.ikl_raw)}</p>
+                      <p className="text-xs text-[#6B7280]">{formatPercentId(a.ikl_raw)}</p>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold text-[#374151]">
+                      {formatAuditStatus(a.status)}
+                    </td>
+                    <td className="px-4 py-3">
                       <PriorityBadge level={a.priority_level} compact />
-                    </td>
-                    <td className="px-2 py-2.5 text-right font-mono font-bold tabular-nums">
-                      {a.ikm_display}
-                    </td>
-                    <td className="px-2 py-2.5 text-right font-mono font-bold text-[#15803D] tabular-nums">
-                      {a.ikl_display}
-                    </td>
-                    <td className="px-2 py-2.5 text-right font-mono tabular-nums">
-                      {q?.wt_days !== null && q?.wt_days !== undefined
-                        ? `${q.wt_days}h / ${q.overdue_days}h`
-                        : '—'}
-                    </td>
-                    <td className="py-2.5 pl-2 text-right font-mono font-bold tabular-nums">
-                      {q?.e05_score ?? '—'}
+                      {q && (
+                        <p className="mt-1 text-xs text-[#4B5563]">
+                          {formatOverdueLabel(q.overdue_days, q.wt_days ?? 0, q.sla_days ?? 60)}
+                        </p>
+                      )}
                     </td>
                   </tr>
                 );
@@ -232,9 +203,11 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           </table>
         </div>
 
-        <p className="mt-4 border-t border-[#E5E7EB] pt-3 text-[11px] text-[#6B7280]">
-          {APP_DISCLAIMERS.nonOfficial}
-        </p>
+        <PrintFormalFooter
+          leftRole="Pembuat Laporan"
+          leftName={session.full_name}
+          rightRole="Pimpinan / Kepala Bidang PAUD"
+        />
       </article>
     </div>
   );

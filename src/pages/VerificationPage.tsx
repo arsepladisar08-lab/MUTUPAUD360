@@ -103,7 +103,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
         prefix="Cek hasil"
         highlight="tindak lanjut"
         highlightClass="bg-[#FDE68A]"
-        subtitle="Periksa bukti pelaksanaan rencana 30 hari dari satuan TK, lalu tetapkan hasil pemeriksaan dan skor capaiannya."
+        subtitle="Periksa bukti pelaksanaan rencana 30 hari dari satuan PAUD, lalu tetapkan hasil pemeriksaan dan skor capaiannya."
       />
 
       <StaggerContainer className="grid gap-4 sm:grid-cols-3">
@@ -114,7 +114,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               {crt.crt_percent !== null ? formatPercentId(crt.crt_percent) : 'Belum ada'}
             </p>
             <p className="mt-1 text-xs font-medium text-[#374151]">
-              Dihitung dari {crt.evaluated_count} rencana yang sudah diperiksa (CRT)
+              Dihitung dari {crt.evaluated_count} rencana yang sudah diperiksa
             </p>
           </div>
         </StaggerItem>
@@ -125,7 +125,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               {crt.v4_closed_count} rencana
             </p>
             <p className="mt-1 text-xs font-medium text-[#374151]">
-              Status V4 — temuan dinyatakan selesai
+              temuan dinyatakan selesai
             </p>
           </div>
         </StaggerItem>
@@ -136,7 +136,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               {crt.v5_reopened_count} rencana
             </p>
             <p className="mt-1 text-xs font-medium text-[#374151]">
-              Status V5 — perlu tindak lanjut ulang
+              perlu tindak lanjut ulang
             </p>
           </div>
         </StaggerItem>
@@ -180,7 +180,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               <div className="border-b border-[#E5E7EB] pb-4">
                 <h3 className="text-lg font-extrabold text-[#111827]">{selected.title}</h3>
                 <p className="mt-1 text-sm text-[#4B5563]">
-                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pekerjaan TK:{' '}
+                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pekerjaan satuan PAUD:{' '}
                   <strong>{formatExecutionStatus(selected.execution_status)}</strong>
                 </p>
                 {selected.evidence_note && (

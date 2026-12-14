@@ -171,7 +171,7 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
                     {describeIkmGap(selected.ikm_raw)}
                   </p>
                   <p className="font-mono text-xs text-[#6B7280]">
-                    IKM {formatDecimalId(selected.ikm_raw)} (makin kecil makin baik)
+                    Nilai {formatDecimalId(selected.ikm_raw)} (makin kecil makin baik)
                   </p>
                 </div>
                 <div>
@@ -180,7 +180,7 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
                     {describeIklService(selected.ikl_raw)}
                   </p>
                   <p className="font-mono text-xs text-[#6B7280]">
-                    IKL {formatPercentId(selected.ikl_raw)} (makin besar makin baik)
+                    Capaian {formatPercentId(selected.ikl_raw)} (makin besar makin baik)
                   </p>
                 </div>
                 <div>

@@ -156,7 +156,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         prefix="Cek"
         highlight="layanan esensial"
         highlightClass="bg-[#BBF7D0]"
-        subtitle="Nilai 8 layanan kesehatan, gizi, pengasuhan, dan perlindungan anak di satuan TK (tanpa data pribadi anak)."
+        subtitle="Nilai 8 layanan kesehatan, gizi, pengasuhan, dan perlindungan anak di satuan PAUD (tanpa data pribadi anak)."
       />
 
       {/* Score Direction Banner */}
@@ -207,7 +207,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
             htmlFor="ikl-audit-select"
             className="block text-xs font-bold uppercase text-[#4B5563]"
           >
-            Satuan TK yang Dinilai ({filledCount} dari {IKL_INDICATORS.length} indikator terisi)
+            Satuan PAUD yang Dinilai ({filledCount} dari {IKL_INDICATORS.length} indikator terisi)
           </label>
           <select
             id="ikl-audit-select"
@@ -235,7 +235,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
             {describeIklService(liveIkl.ikl_raw)}
           </p>
           <p className="font-mono text-xs text-[#6B7280]">
-            IKL {formatPercentId(liveIkl.ikl_raw)} • {liveIkl.low_count} layanan perlu penguatan
+            Capaian {formatPercentId(liveIkl.ikl_raw)} • {liveIkl.low_count} layanan perlu penguatan
           </p>
         </div>
       </div>

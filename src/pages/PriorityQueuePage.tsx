@@ -36,7 +36,7 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
         prefix="Antrean"
         highlight="prioritas bina"
         highlightClass="bg-[#F3BCEB]"
-        subtitle="Urutan satuan TK yang perlu dibina, mulai dari yang paling mendesak hingga yang terpantau aman."
+        subtitle="Urutan satuan PAUD yang perlu dibina, mulai dari yang paling mendesak hingga yang terpantau aman."
         rightSlot={
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
             <Clock className="h-3.5 w-3.5" />
@@ -50,7 +50,7 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-[#F7F8FC] text-xs uppercase tracking-wider text-[#4B5563]">
               <tr>
-                <th className="px-5 py-3.5">Satuan TK</th>
+                <th className="px-5 py-3.5">Satuan PAUD</th>
                 <th className="px-3 py-3.5">Tingkat Prioritas</th>
                 <th className="px-3 py-3.5">Masuk Antrean</th>
                 <th className="px-3 py-3.5">Batas Waktu</th>
@@ -113,7 +113,7 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
                               : 'bg-[#DCFCE7] text-[#15803D]'
                           }`}
                         >
-                          {q.e05_score >= 2 ? 'Perlu perhatian' : 'Terkendali'} (E05={q.e05_score})
+                          {q.e05_score >= 2 ? 'Perlu perhatian' : 'Terkendali'}
                         </span>
                       ) : (
                         <span className="text-[#6B7280]">Tidak berlaku</span>

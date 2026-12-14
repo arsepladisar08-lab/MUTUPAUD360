@@ -106,7 +106,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
         prefix="Direktori"
         highlight="data TK"
         highlightClass="bg-[#F3BCEB]"
-        subtitle="Kelola profil satuan TK binaan dengan cakupan RBAC sesuai peran aktif."
+        subtitle="Kelola profil satuan PAUD binaan dengan cakupan RBAC sesuai peran aktif."
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
@@ -131,7 +131,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white hover:bg-[#1F2937]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Tambah Satuan TK
+              Tambah Satuan PAUD
             </motion.button>
           )}
         </div>
@@ -188,7 +188,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               </div>
 
               <p className="mt-3 text-xs text-[#6B7280]">
-                Kepala TK: <strong className="text-[#111827]">{s.principal_name}</strong> • {s.phone}
+                Kepala Satuan PAUD: <strong className="text-[#111827]">{s.principal_name}</strong> • {s.phone}
               </p>
             </motion.div>
           </StaggerItem>
@@ -213,12 +213,12 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
                 <div>
                   <h2 className="text-base font-extrabold text-[#111827]">
-                    {creating ? 'Tambah Satuan TK Baru' : `Ubah Profil — ${editing?.school_id}`}
+                    {creating ? 'Tambah Satuan PAUD Baru' : `Ubah Profil — ${editing?.school_id}`}
                   </h2>
                   <p className="text-xs text-[#6B7280]">
                     {session.role === 'KEPALA_TK'
-                      ? 'Kepala TK hanya dapat memperbarui profil terbatas sekolah sendiri.'
-                      : 'Pengelolaan master profil satuan TK.'}
+                      ? 'Kepala Satuan PAUD hanya dapat memperbarui profil terbatas sekolah sendiri.'
+                      : 'Pengelolaan master profil satuan PAUD.'}
                   </p>
                 </div>
                 <button
@@ -237,7 +237,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                 {creating && (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-[#374151]">Nama Satuan TK</label>
+                      <label className="block text-xs font-semibold text-[#374151]">Nama Satuan PAUD</label>
                       <input
                         type="text"
                         required
@@ -247,7 +247,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#374151]">Jenis Satuan TK</label>
+                      <label className="block text-xs font-semibold text-[#374151]">Jenis Satuan PAUD</label>
                       <select
                         value={formState.status_lembaga}
                         onChange={(e) => setFormState({ ...formState, status_lembaga: e.target.value as 'Negeri' | 'Swasta' })}
@@ -283,7 +283,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#374151]">Nama Kepala TK</label>
+                  <label className="block text-xs font-semibold text-[#374151]">Nama Kepala Satuan PAUD</label>
                   <input
                     type="text"
                     required
