@@ -89,6 +89,32 @@ export const IS_DEMO_MODE =
   (import.meta.env.VITE_DEMO_MODE ?? 'true').toLowerCase() !== 'false';
 export const IS_LIVE_BACKEND = Boolean(GAS_URL);
 
+const LOCAL_SIM_OVERRIDE_KEY = 'mutu_paud_local_sim_override_v1';
+
+export function isLocalSimOverride(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(LOCAL_SIM_OVERRIDE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setLocalSimOverride(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (enabled) {
+      window.sessionStorage.setItem(LOCAL_SIM_OVERRIDE_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(LOCAL_SIM_OVERRIDE_KEY);
+    }
+    clearReadCache();
+  } catch {
+    // ignore storage errors
+  }
+}
+
+
 const SESSION_STORAGE_KEY = 'mutu_paud_360_session_v1';
 const CACHE_TTL_MS = 45_000;
 
@@ -398,7 +424,7 @@ function handleSimulatedAction<T>(
       return simErr('INVALID_PIN', 'Kode pengesahan tidak valid. Periksa kembali 6 angka kode Anda.');
     }
     case 'demo.switchRole': {
-      if (!IS_DEMO_MODE) {
+      if (!IS_DEMO_MODE && !isLocalSimOverride()) {
         return simErr('FORBIDDEN', 'Mode Simulasi Peran dinonaktifkan di lingkungan produksi.');
       }
       const targetRole = (payload.role as RoleCode) || 'PENGAWAS';
@@ -410,7 +436,7 @@ function handleSimulatedAction<T>(
       return simOk({ session } as unknown as T);
     }
     case 'demo.resetSeed': {
-      if (!IS_DEMO_MODE) {
+      if (!IS_DEMO_MODE && !isLocalSimOverride()) {
         return simErr('FORBIDDEN', 'Reset seed hanya diizinkan pada Mode Simulasi.');
       }
       const role = activeSession?.role ?? 'PENGAWAS';
@@ -903,7 +929,7 @@ export async function callGasApi<T = unknown>(
   }
 
   // Fallback to local simulation adapter when VITE_GAS_URL is not configured
-  if (!IS_LIVE_BACKEND) {
+  if (!IS_LIVE_BACKEND || isLocalSimOverride()) {
     const simulated = handleSimulatedAction<T>(action, payload);
     if (isReadAction && simulated.status === 'success') {
       readCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, response: simulated });
