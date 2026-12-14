@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Award, Printer } from 'lucide-react';
+import { Award, Lock, Printer } from 'lucide-react';
 import { PageHeroHeading } from '../components/MotionPrimitives';
 import { PrintFormalFooter, PrintFormalHeader } from '../components/PrintFormalHeader';
 import { PriorityBadge, VerificationBadge } from '../components/PriorityBadge';
@@ -41,6 +41,7 @@ export const PassportPage: React.FC<PassportPageProps> = ({
   const school = schools.find((s) => s.school_id === schoolId) ?? schools[0];
   const schoolAudits = audits.filter((a) => a.school_id === school?.school_id);
   const latestAudit = schoolAudits[0];
+  const isValidated = latestAudit?.status === 'VALID';
   const schoolActions = actions.filter((a) => a.school_id === school?.school_id);
   const crt = useMemo(() => calculateCRT(schoolActions), [schoolActions]);
 
@@ -78,16 +79,30 @@ export const PassportPage: React.FC<PassportPageProps> = ({
 
         <motion.button
           type="button"
-          whileHover={{ scale: 1.03 }}
-          whileTap={{ scale: 0.96 }}
+          disabled={!isValidated}
+          whileHover={isValidated ? { scale: 1.03 } : undefined}
+          whileTap={isValidated ? { scale: 0.96 } : undefined}
           onClick={() => window.print()}
-          className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1F2937]"
+          className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#1F2937] disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <Printer className="h-4 w-4" />
-          Cetak Rapor Mutu (PDF)
+          {isValidated ? <Printer className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
+          {isValidated ? 'Cetak Rapor Mutu (PDF)' : 'Terkunci (Belum Disahkan)'}
         </motion.button>
       </div>
 
+      {!isValidated ? (
+        <div className="flex flex-col items-center justify-center rounded-[28px] border border-[#F59E0B]/40 bg-[#FEF3C7]/70 p-10 text-center shadow-soft">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F59E0B] text-white">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 text-lg font-extrabold text-[#111827]">
+            Rapor Mutu Belum Dapat Diakses — Menunggu Pengesahan Pengawas
+          </h2>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#4B5563]">
+            Rapor Mutu <strong>{school.school_name}</strong> disusun otomatis dari hasil <strong>Cek Mutu</strong>, <strong>Cek Layanan Esensial</strong>, dan verifikasi <strong>Rencana 30 Hari</strong> yang telah disahkan oleh Pengawas. Tombol cetak PDF akan terbuka secara otomatis setelah Pengawas menyetujui penilaian lembaga.
+          </p>
+        </div>
+      ) : (
       <article className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
         <PrintFormalHeader
           documentTitle="Rapor Mutu Satuan Pendidikan Anak Usia Dini"
@@ -193,6 +208,7 @@ export const PassportPage: React.FC<PassportPageProps> = ({
           rightRole="Pengawas Pembina"
         />
       </article>
+      )}
     </div>
   );
 };

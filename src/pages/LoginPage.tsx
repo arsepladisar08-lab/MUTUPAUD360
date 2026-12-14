@@ -12,34 +12,39 @@ import {
   LogIn,
   Mail,
   Phone,
+  Search,
+  ShieldCheck,
   Terminal,
-  UserCheck,
   UserPlus,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { EASE_PREMIUM } from '../components/MotionPrimitives';
+import { SurabayaAddressSelector } from '../components/SurabayaAddressSelector';
+import { ThemeToggle } from '../components/ThemeToggle';
+import { findPostalCodeSurabaya } from '../data/surabayaWilayah';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import {
+  callGasApi,
   IS_DEMO_MODE,
   IS_LIVE_BACKEND,
   isLocalSimOverride,
   setLocalSimOverride,
 } from '../lib/gasClient';
 import { ACTIVE_CYCLE_LABEL, ROLE_LABELS } from '../lib/plainLanguage';
-import type { RoleCode } from '../types/mutu';
+import { isGasSuccess, type RoleCode } from '../types/mutu';
 
 export interface RegisterPayload {
-  role: Exclude<RoleCode, 'ADMIN_DISPENDIK'>;
+  role: 'KEPALA_TK';
   full_name: string;
   email: string;
   passphrase: string;
-  jenjang?: 'PAUD' | 'KB' | 'TK';
-  npsn?: string;
-  school_name?: string;
-  district_name?: string;
-  kelurahan?: string;
-  nip?: string;
-  jabatan?: string;
+  jenjang: 'PAUD' | 'KB' | 'TK';
+  npsn: string;
+  school_name: string;
+  district_name: string;
+  kelurahan: string;
+  postal_code: string;
   whatsapp?: string;
 }
 
@@ -48,9 +53,18 @@ interface LoginPageProps {
   onRegister: (payload: RegisterPayload) => Promise<boolean>;
 }
 
+interface VerifiedSchoolInfo {
+  school_id: string;
+  npsn: string;
+  school_name: string;
+  district_name: string;
+  kelurahan: string;
+  principal_name: string;
+}
+
 const ONBOARDING_SLIDES = [
   {
-    badge: 'Penilaian Menyeluruh',
+    badge: 'Langkah 1 • Penilaian Menyeluruh',
     titlePrefix: 'Pantau mutu',
     titleHighlight: 'Satuan Pendidikan',
     titleSuffix: 'berbasis bukti nyata',
@@ -60,7 +74,7 @@ const ONBOARDING_SLIDES = [
     imageAlt: 'Pendidik membimbing anak belajar dengan media edukatif di kelas yang terang',
   },
   {
-    badge: 'Pembinaan Tepat Sasaran',
+    badge: 'Langkah 2 • Pembinaan Tepat Sasaran',
     titlePrefix: 'Tentukan',
     titleHighlight: 'urutan pembinaan',
     titleSuffix: 'secara adil',
@@ -70,7 +84,7 @@ const ONBOARDING_SLIDES = [
     imageAlt: 'Pengawas dan kepala satuan berdiskusi meninjau laporan mutu pendidikan',
   },
   {
-    badge: 'Hasil Terukur',
+    badge: 'Langkah 3 • Hasil Terukur',
     titlePrefix: 'Pastikan',
     titleHighlight: 'perbaikan nyata',
     titleSuffix: 'di setiap lembaga',
@@ -97,13 +111,6 @@ const ALL_ROLES: RoleCode[] = [
   'PIMPINAN',
 ];
 
-const REGISTER_ROLES: Exclude<RoleCode, 'ADMIN_DISPENDIK'>[] = [
-  'KEPALA_TK',
-  'PENGAWAS',
-  'KOORDINATOR',
-  'PIMPINAN',
-];
-
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => {
   const { canInstall, promptInstall } = usePwaInstall();
 
@@ -122,7 +129,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
     return isLocalSimOverride();
   });
   const [logoTapCount, setLogoTapCount] = useState(0);
-
   const showLocalTestPanel = secretLocalMode || (IS_DEMO_MODE && !IS_LIVE_BACKEND);
 
   // Login form state
@@ -131,22 +137,23 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
   const [loading, setLoading] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
 
-  // Registration form state
-  const [regRole, setRegRole] = useState<Exclude<RoleCode, 'ADMIN_DISPENDIK'>>('KEPALA_TK');
+  // Kepala Sekolah-only Registration state (validated against central Dinas DB)
+  const [regNpsn, setRegNpsn] = useState('');
+  const [verifyingNpsn, setVerifyingNpsn] = useState(false);
+  const [verifiedSchool, setVerifiedSchool] = useState<VerifiedSchoolInfo | null>(null);
+  const [npsnError, setNpsnError] = useState<string | null>(null);
+  const [regJenjang, setRegJenjang] = useState<'PAUD' | 'KB' | 'TK'>('TK');
   const [regName, setRegName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPass, setRegPass] = useState('');
-  const [regJenjang, setRegJenjang] = useState<'PAUD' | 'KB' | 'TK'>('TK');
-  const [regNpsn, setRegNpsn] = useState('');
-  const [regSchoolName, setRegSchoolName] = useState('');
   const [regDistrict, setRegDistrict] = useState('');
   const [regKelurahan, setRegKelurahan] = useState('');
-  const [regNip, setRegNip] = useState('');
-  const [regJabatan, setRegJabatan] = useState('');
+  const [regPostalCode, setRegPostalCode] = useState('');
   const [regWhatsapp, setRegWhatsapp] = useState('');
   const [regSuccess, setRegSuccess] = useState(false);
+  const [confirmRegOpen, setConfirmRegOpen] = useState(false);
 
-  // Auto-advance carousel on both Onboarding (right image) and Login Split (left image)
+  // Auto-advance carousel on Onboarding & Login
   useEffect(() => {
     if (carouselPaused || view === 'register') return;
     const timer = window.setInterval(() => {
@@ -155,7 +162,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
     return () => window.clearInterval(timer);
   }, [carouselPaused, view]);
 
-  // Secret keyboard shortcut: Alt + Shift + U toggles local test panel & jumps to login
+  // Secret keyboard shortcut: Alt + Shift + U toggles local test panel
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.altKey && e.shiftKey && (e.key === 'u' || e.key === 'U')) {
@@ -192,6 +199,45 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
       setSlideIndex((prev) => (prev + 1) % ONBOARDING_SLIDES.length);
     } else if (info.offset.x > 45 || info.velocity.x > 300) {
       setSlideIndex((prev) => (prev - 1 + ONBOARDING_SLIDES.length) % ONBOARDING_SLIDES.length);
+    }
+  };
+
+  const handleVerifyNpsn = async () => {
+    const clean = regNpsn.replace(/\D/g, '').trim();
+    setNpsnError(null);
+    setVerifiedSchool(null);
+    if (clean.length !== 8) {
+      setNpsnError('Masukkan 8 angka NPSN satuan pendidikan Anda.');
+      return;
+    }
+    setVerifyingNpsn(true);
+    try {
+      const res = await callGasApi<{
+        found: boolean;
+        already_registered?: boolean;
+        school: VerifiedSchoolInfo;
+      }>('schools.lookupByNpsn', { npsn: clean });
+      if (isGasSuccess(res) && res.data.found) {
+        if (res.data.already_registered) {
+          setNpsnError('Satuan pendidikan dengan NPSN ini sudah memiliki akun terdaftar.');
+          return;
+        }
+        const s = res.data.school;
+        setVerifiedSchool(s);
+        setRegDistrict(s.district_name || '');
+        setRegKelurahan(s.kelurahan || '');
+        setRegPostalCode(findPostalCodeSurabaya(s.district_name || '', s.kelurahan || ''));
+        if (!regName.trim() && s.principal_name) {
+          setRegName(s.principal_name);
+        }
+      } else {
+        setNpsnError(
+          res.error?.message ||
+            'NPSN tidak ditemukan di database pusat Dinas. Hubungi Admin Dinas terlebih dahulu.'
+        );
+      }
+    } finally {
+      setVerifyingNpsn(false);
     }
   };
 
@@ -232,41 +278,40 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
     }
   };
 
-  const handleRegisterSubmit = async (e: React.FormEvent) => {
+  const handleRegisterPreCheck = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorText(null);
-
+    if (!verifiedSchool) {
+      setErrorText('Verifikasi NPSN terhadap database pusat Dinas wajib berhasil terlebih dahulu.');
+      return;
+    }
     if (!regName.trim() || !regEmail.trim() || regPass.trim().length < 8) {
-      setErrorText('Nama lengkap, email, dan kata sandi minimal 8 karakter wajib diisi.');
+      setErrorText('Nama lengkap, email aktif, dan kata sandi minimal 8 karakter wajib diisi.');
       return;
     }
-    if (regRole === 'KEPALA_TK' && (!regNpsn.trim() || !regSchoolName.trim())) {
-      setErrorText('Untuk Kepala Satuan / Sekolah, NPSN (8 angka) dan nama satuan pendidikan wajib diisi.');
+    if (!regDistrict.trim() || !regKelurahan.trim() || !regPostalCode.trim()) {
+      setErrorText('Lengkapi alamat wilayah Surabaya (Kecamatan, Kelurahan, dan Kode Pos).');
       return;
     }
-    if ((regRole === 'PENGAWAS' || regRole === 'KOORDINATOR') && !regDistrict.trim()) {
-      setErrorText('Wilayah kecamatan binaan wajib diisi.');
-      return;
-    }
-    if (regRole === 'PIMPINAN' && !regJabatan.trim()) {
-      setErrorText('Nama jabatan pimpinan wajib diisi.');
-      return;
-    }
+    setConfirmRegOpen(true);
+  };
 
+  const executeRegister = async () => {
+    if (!verifiedSchool) return;
+    setConfirmRegOpen(false);
     setLoading(true);
     try {
       const ok = await onRegister({
-        role: regRole,
+        role: 'KEPALA_TK',
         full_name: regName.trim(),
         email: regEmail.trim(),
         passphrase: regPass.trim(),
-        jenjang: regRole === 'KEPALA_TK' ? regJenjang : undefined,
-        npsn: regRole === 'KEPALA_TK' ? regNpsn.trim() : undefined,
-        school_name: regRole === 'KEPALA_TK' ? regSchoolName.trim() : undefined,
-        district_name: regDistrict.trim() || undefined,
-        kelurahan: regKelurahan.trim() || undefined,
-        nip: regNip.trim() || undefined,
-        jabatan: regJabatan.trim() || undefined,
+        jenjang: regJenjang,
+        npsn: verifiedSchool.npsn,
+        school_name: verifiedSchool.school_name,
+        district_name: regDistrict.trim(),
+        kelurahan: regKelurahan.trim(),
+        postal_code: regPostalCode.trim(),
         whatsapp: regWhatsapp.trim() || undefined,
       });
       if (ok) {
@@ -280,224 +325,247 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
   const slide = ONBOARDING_SLIDES[slideIndex];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#F7F9FC] via-[#EFF4FF] to-[#F4FBF7] px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col justify-between">
-        {/* Clean Minimal Top Bar */}
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <button
+    <div className="auth-bento-backdrop relative flex min-h-screen w-full flex-col">
+      {/* Floating Minimal Header */}
+      <header className="sticky top-0 z-30 mx-auto flex w-full max-w-[1260px] items-center justify-between gap-3 px-5 py-4 lg:px-8">
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={handleSecretLogoTap}
+            title="MUTU PAUD 360+"
+            className="text-left focus:outline-none"
+          >
+            <BrandLogo />
+          </button>
+          {secretLocalMode && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
+              <Terminal className="h-3 w-3" />
+              Mode Uji Lokal
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {canInstall && (
+            <motion.button
               type="button"
-              onClick={handleSecretLogoTap}
-              title="MUTU PAUD 360+"
-              className="text-left focus:outline-none"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.96 }}
+              onClick={() => void promptInstall()}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#BBF7D0] px-3.5 py-2 text-xs font-extrabold text-[#111827] shadow-soft"
             >
-              <BrandLogo />
-            </button>
-            {secretLocalMode && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]">
-                <Terminal className="h-3 w-3" />
-                Mode Uji Lokal
-              </span>
-            )}
-          </div>
+              <Download className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Pasang</span>
+            </motion.button>
+          )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            {canInstall && (
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={() => void promptInstall()}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#BBF7D0] px-4 py-2 text-xs font-extrabold text-[#111827] shadow-soft"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Pasang Aplikasi
-              </motion.button>
-            )}
+          <ThemeToggle compact />
 
-            {view !== 'onboarding' && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.97 }}
-                onClick={() => {
-                  setErrorText(null);
-                  setView('onboarding');
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-bold text-[#111827] shadow-soft hover:bg-[#EDE9FE]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Lihat Pengantar</span>
-              </motion.button>
-            )}
-          </div>
-        </header>
+          {view !== 'onboarding' && (
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => {
+                setErrorText(null);
+                setView('onboarding');
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-xs font-bold text-[#111827] shadow-soft hover:bg-[#EDE9FE]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Pengantar</span>
+            </motion.button>
+          )}
+        </div>
+      </header>
 
-        {/* Main Content Switcher */}
-        <main className="my-6 flex flex-1 items-center justify-center">
-          <AnimatePresence mode="wait">
-            {view === 'onboarding' && (
-              <motion.section
-                key="onboarding-view"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.32, ease: EASE_PREMIUM }}
-                onMouseEnter={() => setCarouselPaused(true)}
-                onMouseLeave={() => setCarouselPaused(false)}
-                className="grid w-full items-center gap-8 rounded-[32px] border border-[#DCE8F8] bg-white/90 p-6 shadow-[0_18px_46px_-16px_rgba(15,37,68,0.14)] backdrop-blur-sm sm:p-10 lg:grid-cols-12"
-              >
-                {/* Left Column: Narrative & Primary Actions */}
-                <div className="space-y-5 lg:col-span-6">
-                  <AnimatePresence mode="wait">
-                    <motion.div
-                      key={slideIndex}
-                      initial={{ opacity: 0, x: 14 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -14 }}
-                      transition={{ duration: 0.25, ease: EASE_PREMIUM }}
-                      className="space-y-3.5"
+      {/* Centered Larger Premium Bento Workspace */}
+      <main className="mx-auto flex w-full max-w-[1260px] flex-1 items-center justify-center px-4 pb-10 pt-2 sm:px-6 lg:px-8">
+        <AnimatePresence mode="wait">
+          {view === 'onboarding' && (
+            <motion.section
+              key="onboarding-bento"
+              initial={{ opacity: 0, y: 16, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.99 }}
+              transition={{ duration: 0.34, ease: EASE_PREMIUM }}
+              onMouseEnter={() => setCarouselPaused(true)}
+              onMouseLeave={() => setCarouselPaused(false)}
+              className="grid w-full min-h-[620px] overflow-hidden rounded-[38px] border border-[#E5E7EB] bg-white shadow-[0_24px_64px_-24px_rgba(17,24,39,0.16)] lg:min-h-[680px] lg:grid-cols-12"
+            >
+              {/* Left 6 Cols: Generous Narrative */}
+              <div className="flex flex-col justify-center px-7 py-10 sm:px-12 lg:col-span-6 lg:px-14 lg:py-14">
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={slideIndex}
+                    initial={{ opacity: 0, x: 16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -16 }}
+                    transition={{ duration: 0.25, ease: EASE_PREMIUM }}
+                    className="space-y-4"
+                  >
+                    <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">
+                      {slide.badge}
+                    </p>
+                    <h1 className="text-3xl font-extrabold leading-[1.15] tracking-tight text-[#0F2544] sm:text-4xl lg:text-[42px]">
+                      {slide.titlePrefix}{' '}
+                      <span className="text-[#1D6FE2]">{slide.titleHighlight}</span>{' '}
+                      {slide.titleSuffix}
+                    </h1>
+                    <p className="max-w-lg text-sm leading-relaxed text-[#334155] sm:text-base">
+                      {slide.description}
+                    </p>
+                  </motion.div>
+                </AnimatePresence>
+
+                <div className="mt-8 space-y-6">
+                  <div className="flex items-center gap-2">
+                    {ONBOARDING_SLIDES.map((_, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSlideIndex(idx)}
+                        aria-label={`Slide ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all ${
+                          idx === slideIndex
+                            ? 'w-9 bg-[#1D6FE2]'
+                            : 'w-2.5 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <motion.button
+                      type="button"
+                      whileHover={{ scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setView('login')}
+                      className="inline-flex items-center gap-2 rounded-full bg-[#FFD426] px-7 py-3.5 text-sm font-extrabold text-[#0F2544] shadow-[0_8px_22px_-6px_rgba(250,204,21,0.6)] transition-colors hover:bg-[#FACC15]"
                     >
-                      <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">
-                        {slide.badge}
-                      </p>
+                      <ArrowRight className="h-4 w-4" />
+                      <span>Masuk Sekarang</span>
+                    </motion.button>
 
-                      <h1 className="text-2xl font-extrabold leading-[1.16] tracking-tight text-[#0F2544] sm:text-4xl">
-                        {slide.titlePrefix}{' '}
-                        <span className="text-[#1D6FE2]">{slide.titleHighlight}</span>{' '}
-                        {slide.titleSuffix}
-                      </h1>
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => {
+                        setRegSuccess(false);
+                        setErrorText(null);
+                        setView('register');
+                      }}
+                      className="rounded-full border border-[#CBD5E1] bg-white px-6 py-3.5 text-sm font-bold text-[#0F2544] transition-colors hover:bg-[#F1F5F9]"
+                    >
+                      Daftar Kepala Satuan / Sekolah
+                    </motion.button>
+                  </div>
+                </div>
+              </div>
 
-                      <p className="max-w-lg text-sm leading-relaxed text-[#334155] sm:text-base">
-                        {slide.description}
-                      </p>
-                    </motion.div>
-                  </AnimatePresence>
+              {/* Right 6 Cols: Inset Rounded Bento Carousel (Cursor Drag + Touch Swipe + Triggers) */}
+              <div className="p-3 sm:p-4 lg:col-span-6 lg:p-5">
+                <div className="relative h-full min-h-[340px] overflow-hidden rounded-[30px] bg-[#191627] shadow-inner lg:min-h-[640px]">
+                  <motion.div
+                    drag="x"
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.24}
+                    onDragStart={() => setCarouselPaused(true)}
+                    onDragEnd={(e, info) => {
+                      handleCarouselDragEnd(e, info);
+                      setCarouselPaused(false);
+                    }}
+                    className="h-full w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
+                  >
+                    <AnimatePresence mode="wait">
+                      <motion.img
+                        key={slide.image}
+                        src={slide.image}
+                        alt={slide.imageAlt}
+                        draggable={false}
+                        initial={{ opacity: 0.3, x: 32, scale: 1.02 }}
+                        animate={{ opacity: 1, x: 0, scale: 1 }}
+                        exit={{ opacity: 0.3, x: -32 }}
+                        transition={{ duration: 0.4, ease: EASE_PREMIUM }}
+                        className="h-full w-full object-cover"
+                      />
+                    </AnimatePresence>
+                  </motion.div>
 
-                  {/* Slide Dots + Actions */}
-                  <div className="space-y-5 pt-1">
-                    <div className="flex items-center gap-2">
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13111C]/35 via-transparent to-transparent" />
+
+                  <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 backdrop-blur-md">
                       {ONBOARDING_SLIDES.map((_, idx) => (
                         <button
                           key={idx}
                           type="button"
                           onClick={() => setSlideIndex(idx)}
-                          aria-label={`Halaman pengantar ${idx + 1}`}
+                          aria-label={`Slide ${idx + 1}`}
                           className={`h-2 rounded-full transition-all ${
                             idx === slideIndex
-                              ? 'w-8 bg-[#1D6FE2]'
+                              ? 'w-7 bg-[#111827]'
                               : 'w-2 bg-[#CBD5E1] hover:bg-[#94A3B8]'
                           }`}
                         />
                       ))}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <motion.button
                         type="button"
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => setView('login')}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#FFD426] px-6 py-3 text-sm font-extrabold text-[#0F2544] shadow-[0_6px_18px_-4px_rgba(250,204,21,0.55)] transition-colors hover:bg-[#FACC15]"
-                      >
-                        <ArrowRight className="h-4 w-4" />
-                        <span>Masuk Sekarang</span>
-                      </motion.button>
-
-                      <motion.button
-                        type="button"
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => {
-                          setRegSuccess(false);
-                          setView('register');
-                        }}
-                        className="rounded-full border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-bold text-[#0F2544] shadow-sm transition-colors hover:bg-[#F1F5F9]"
-                      >
-                        Daftar Akun Baru
-                      </motion.button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right Column: Interactive Auto-Sliding & Swipeable Image Carousel */}
-                <div className="lg:col-span-6">
-                  <div className="relative overflow-hidden rounded-[26px] border border-[#E2E8F0] bg-[#F8FAFC] shadow-[0_14px_34px_-12px_rgba(15,37,68,0.16)]">
-                    <motion.div
-                      drag="x"
-                      dragConstraints={{ left: 0, right: 0 }}
-                      dragElastic={0.22}
-                      onDragStart={() => setCarouselPaused(true)}
-                      onDragEnd={(e, info) => {
-                        handleCarouselDragEnd(e, info);
-                        setCarouselPaused(false);
-                      }}
-                      className="cursor-grab touch-pan-y select-none active:cursor-grabbing"
-                    >
-                      <AnimatePresence mode="wait">
-                        <motion.img
-                          key={slide.image}
-                          src={slide.image}
-                          alt={slide.imageAlt}
-                          draggable={false}
-                          initial={{ opacity: 0.25, x: 24 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={{ opacity: 0.25, x: -24 }}
-                          transition={{ duration: 0.35, ease: EASE_PREMIUM }}
-                          className="aspect-[4/3] w-full object-cover"
-                        />
-                      </AnimatePresence>
-                    </motion.div>
-
-                    {/* Subtle Prev/Next Controls on bottom-right */}
-                    <div className="absolute bottom-3.5 right-3.5 flex items-center gap-1.5">
-                      <button
-                        type="button"
+                        whileTap={{ scale: 0.9 }}
                         aria-label="Gambar sebelumnya"
                         onClick={() =>
                           setSlideIndex(
                             (prev) => (prev - 1 + ONBOARDING_SLIDES.length) % ONBOARDING_SLIDES.length
                           )
                         }
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#0F2544] shadow-sm backdrop-blur-sm transition hover:bg-white"
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111827] shadow-soft backdrop-blur-md hover:bg-white"
                       >
-                        <ChevronLeft className="h-4 w-4" />
-                      </button>
-                      <button
+                        <ChevronLeft className="h-5 w-5" />
+                      </motion.button>
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.9 }}
                         aria-label="Gambar berikutnya"
-                        onClick={() =>
-                          setSlideIndex((prev) => (prev + 1) % ONBOARDING_SLIDES.length)
-                        }
-                        className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#0F2544] shadow-sm backdrop-blur-sm transition hover:bg-white"
+                        onClick={() => setSlideIndex((prev) => (prev + 1) % ONBOARDING_SLIDES.length)}
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111827] shadow-soft backdrop-blur-md hover:bg-white"
                       >
-                        <ChevronRight className="h-4 w-4" />
-                      </button>
+                        <ChevronRight className="h-5 w-5" />
+                      </motion.button>
                     </div>
                   </div>
                 </div>
-              </motion.section>
-            )}
+              </div>
+            </motion.section>
+          )}
 
-            {view === 'login' && (
-              <motion.section
-                key="login-view"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.32, ease: EASE_PREMIUM }}
-                className="grid w-full items-stretch overflow-hidden rounded-[32px] border border-[#DCE8F8] bg-white shadow-floating lg:grid-cols-12"
+          {view === 'login' && (
+            <motion.section
+              key="login-bento"
+              initial={{ opacity: 0, y: 16, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.99 }}
+              transition={{ duration: 0.34, ease: EASE_PREMIUM }}
+              className="grid w-full min-h-[620px] overflow-hidden rounded-[38px] border border-[#E5E7EB] bg-white shadow-[0_24px_64px_-24px_rgba(17,24,39,0.16)] lg:min-h-[680px] lg:grid-cols-12"
+            >
+              {/* Left 6 Cols: Inset Rounded Bento Photo Carousel (Cursor Drag + Touch Swipe + Triggers) */}
+              <div
+                className="p-3 sm:p-4 lg:col-span-6 lg:p-5"
+                onMouseEnter={() => setCarouselPaused(true)}
+                onMouseLeave={() => setCarouselPaused(false)}
               >
-                {/* Left Split Carousel Panel — Auto-sliding clean photography without text overlays */}
-                <div
-                  className="relative hidden overflow-hidden bg-[#F1F5F9] lg:col-span-5 lg:block"
-                  onMouseEnter={() => setCarouselPaused(true)}
-                  onMouseLeave={() => setCarouselPaused(false)}
-                >
+                <div className="relative h-full min-h-[260px] overflow-hidden rounded-[30px] bg-[#191627] shadow-inner lg:min-h-[640px]">
                   <motion.div
                     drag="x"
                     dragConstraints={{ left: 0, right: 0 }}
-                    dragElastic={0.2}
-                    onDragEnd={handleCarouselDragEnd}
-                    className="h-full w-full cursor-grab select-none active:cursor-grabbing"
+                    dragElastic={0.24}
+                    onDragStart={() => setCarouselPaused(true)}
+                    onDragEnd={(e, info) => {
+                      handleCarouselDragEnd(e, info);
+                      setCarouselPaused(false);
+                    }}
+                    className="h-full w-full cursor-grab touch-pan-y select-none active:cursor-grabbing"
                   >
                     <AnimatePresence mode="wait">
                       <motion.img
@@ -508,44 +576,73 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                         initial={{ opacity: 0.3, scale: 1.03 }}
                         animate={{ opacity: 1, scale: 1 }}
                         exit={{ opacity: 0.3 }}
-                        transition={{ duration: 0.45, ease: EASE_PREMIUM }}
+                        transition={{ duration: 0.42, ease: EASE_PREMIUM }}
                         className="h-full w-full object-cover"
                       />
                     </AnimatePresence>
                   </motion.div>
 
-                  {/* Subtle startup poster sheen + minimal dots only */}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0F2544]/25 via-transparent to-transparent" />
-                  <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/85 px-3 py-1.5 backdrop-blur-sm">
-                    {ONBOARDING_SLIDES.map((_, idx) => (
-                      <button
-                        key={idx}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#13111C]/35 via-transparent to-transparent" />
+
+                  <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-1.5 rounded-full bg-white/85 px-3 py-1.5 backdrop-blur-md">
+                      {ONBOARDING_SLIDES.map((_, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setSlideIndex(idx)}
+                          aria-label={`Slide gambar ${idx + 1}`}
+                          className={`h-2 rounded-full transition-all ${
+                            idx === slideIndex
+                              ? 'w-7 bg-[#111827]'
+                              : 'w-2 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <motion.button
                         type="button"
-                        onClick={() => setSlideIndex(idx)}
-                        aria-label={`Slide gambar ${idx + 1}`}
-                        className={`h-2 rounded-full transition-all ${
-                          idx === slideIndex ? 'w-6 bg-[#1D6FE2]' : 'w-2 bg-[#CBD5E1]'
-                        }`}
-                      />
-                    ))}
+                        whileTap={{ scale: 0.9 }}
+                        aria-label="Foto sebelumnya"
+                        onClick={() =>
+                          setSlideIndex(
+                            (prev) => (prev - 1 + ONBOARDING_SLIDES.length) % ONBOARDING_SLIDES.length
+                          )
+                        }
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111827] shadow-soft backdrop-blur-md hover:bg-white"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </motion.button>
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        aria-label="Foto berikutnya"
+                        onClick={() => setSlideIndex((prev) => (prev + 1) % ONBOARDING_SLIDES.length)}
+                        className="flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#111827] shadow-soft backdrop-blur-md hover:bg-white"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </motion.button>
+                    </div>
                   </div>
                 </div>
+              </div>
 
-                {/* Right Login Form */}
-                <div className="flex flex-col justify-center p-6 sm:p-9 lg:col-span-7">
-                  <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EDE9FE] px-3 py-1 text-xs font-extrabold text-[#111827]">
-                      {ACTIVE_CYCLE_LABEL}
-                    </span>
-                    <h1 className="mt-3 text-2xl font-extrabold text-[#111827]">
-                      Masuk ke MUTU PAUD 360+
-                    </h1>
-                    <p className="mt-1 text-sm text-[#4B5563]">
-                      Masukkan alamat email dan kata sandi akun Anda.
-                    </p>
-                  </div>
+              {/* Right 6 Cols: Spacious Login Form inside Bento Card */}
+              <div className="flex flex-col justify-center px-7 py-10 sm:px-12 lg:col-span-6 lg:px-14 lg:py-14">
+                <div className="mx-auto w-full max-w-md">
+                  <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">
+                    {ACTIVE_CYCLE_LABEL}
+                  </p>
+                  <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-[#111827]">
+                    Masuk ke MUTU PAUD 360+
+                  </h1>
+                  <p className="mt-1.5 text-sm text-[#4B5563]">
+                    Gunakan akun resmi yang telah terdaftar dan disetujui Admin Dinas.
+                  </p>
 
-                  <form onSubmit={handleLoginSubmit} className="mt-6 space-y-4">
+                  <form onSubmit={handleLoginSubmit} className="mt-7 space-y-4">
                     <div>
                       <label
                         htmlFor="login-email"
@@ -554,10 +651,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                         Alamat Email
                       </label>
                       <div className="relative">
-                        <Mail
-                          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
-                          aria-hidden="true"
-                        />
+                        <Mail className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
                         <input
                           id="login-email"
                           type="email"
@@ -565,7 +659,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="nama@instansi.go.id"
-                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-3 pl-11 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#111827] focus:bg-white"
+                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-3.5 pl-11 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#1D6FE2] focus:bg-white"
                         />
                       </div>
                     </div>
@@ -578,10 +672,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                         Kata Sandi
                       </label>
                       <div className="relative">
-                        <Lock
-                          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]"
-                          aria-hidden="true"
-                        />
+                        <Lock className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
                         <input
                           id="login-passphrase"
                           type="password"
@@ -589,7 +680,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                           value={passphrase}
                           onChange={(e) => setPassphrase(e.target.value)}
                           placeholder="Minimal 8 karakter"
-                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-3 pl-11 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#111827] focus:bg-white"
+                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-3.5 pl-11 pr-4 text-sm text-[#111827] outline-none transition focus:border-[#1D6FE2] focus:bg-white"
                         />
                       </div>
                     </div>
@@ -600,7 +691,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-3 pt-2">
                       <motion.button
                         type="submit"
                         disabled={loading}
@@ -622,14 +713,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                         className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F7F8FC] px-5 py-3.5 text-sm font-bold text-[#111827] transition-colors hover:bg-[#EDE9FE]"
                       >
                         <UserPlus className="h-4 w-4" />
-                        <span>Daftar Akun</span>
+                        <span>Daftar</span>
                       </button>
                     </div>
                   </form>
 
-                  {/* Secret Local Test Mode (activated via ?uji=lokal, Alt+Shift+U, 5x logo tap, or VITE_DEMO_MODE without live backend) */}
+                  {/* Secret Local Test Mode */}
                   {showLocalTestPanel && (
-                    <div className="mt-6 border-t border-[#E5E7EB] pt-5">
+                    <div className="mt-7 border-t border-[#E5E7EB] pt-5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
                           Pintasan Uji Lokal (Simulasi Peran)
@@ -663,32 +754,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                     </div>
                   )}
                 </div>
-              </motion.section>
-            )}
+              </div>
+            </motion.section>
+          )}
 
-            {view === 'register' && (
-              <motion.section
-                key="register-view"
-                initial={{ opacity: 0, y: 14 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -12 }}
-                transition={{ duration: 0.32, ease: EASE_PREMIUM }}
-                className="w-full max-w-3xl rounded-[36px] border border-[#E5E7EB] bg-white p-6 shadow-floating sm:p-9"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-4">
+          {view === 'register' && (
+            <motion.section
+              key="register-bento"
+              initial={{ opacity: 0, y: 16, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.99 }}
+              transition={{ duration: 0.34, ease: EASE_PREMIUM }}
+              className="w-full max-w-[960px] rounded-[38px] border border-[#E5E7EB] bg-white px-6 py-9 shadow-[0_24px_64px_-24px_rgba(17,24,39,0.16)] sm:px-10 lg:px-14 lg:py-12"
+            >
+              <div className="mx-auto w-full max-w-3xl">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E5E7EB] pb-5">
                   <div>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-extrabold text-[#15803D]">
-                      Pendaftaran Akun Baru
-                    </span>
-                    <h1 className="mt-2 text-2xl font-extrabold text-[#111827]">
-                      Daftar Sesuai Peran Anda
+                    <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#15803D]">
+                      Khusus Kepala Satuan / Sekolah
+                    </p>
+                    <h1 className="mt-1.5 text-2xl font-extrabold text-[#111827] sm:text-3xl">
+                      Pendaftaran Akun Kepala Satuan / Sekolah
                     </h1>
                     <p className="mt-1 text-sm text-[#4B5563]">
-                      Kolom isian menyesuaikan peran yang Anda pilih. Akun aktif setelah disetujui
-                      Admin Dinas.
+                      NPSN divalidasi langsung terhadap database pusat Dinas. Akun internal
+                      (Pengawas, Koordinator, Pimpinan) diterbitkan oleh Admin Dinas.
                     </p>
                   </div>
-
                   <button
                     type="button"
                     onClick={() => {
@@ -702,15 +794,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 </div>
 
                 {regSuccess ? (
-                  <div className="mt-6 rounded-3xl border border-[#BBF7D0] bg-[#F0FDF4] p-6 text-center">
-                    <CheckCircle2 className="mx-auto h-10 w-10 text-[#15803D]" />
-                    <h2 className="mt-3 text-lg font-extrabold text-[#14532D]">
+                  <div className="mt-8 rounded-3xl border border-[#BBF7D0] bg-[#F0FDF4] p-8 text-center">
+                    <CheckCircle2 className="mx-auto h-11 w-11 text-[#15803D]" />
+                    <h2 className="mt-3 text-xl font-extrabold text-[#14532D]">
                       Permohonan Pendaftaran Terkirim
                     </h2>
-                    <p className="mx-auto mt-1.5 max-w-md text-sm text-[#166534]">
-                      Data Anda telah dicatat untuk peran{' '}
-                      <strong>{ROLE_LABELS[regRole]}</strong>. Silakan tunggu persetujuan dari
-                      Admin Dinas sebelum masuk.
+                    <p className="mx-auto mt-2 max-w-md text-sm text-[#166534]">
+                      Pendaftaran akun Kepala Satuan / Sekolah untuk{' '}
+                      <strong>{verifiedSchool?.school_name}</strong> menunggu persetujuan akhir
+                      Admin Dinas.
                     </p>
                     <button
                       type="button"
@@ -718,293 +810,161 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                         setRegSuccess(false);
                         setView('login');
                       }}
-                      className="mt-5 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white"
+                      className="mt-6 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white"
                     >
                       Kembali ke Halaman Masuk
                     </button>
                   </div>
                 ) : (
-                  <form onSubmit={handleRegisterSubmit} className="mt-6 space-y-5">
-                    {/* Role Selection */}
-                    <div>
-                      <label className="mb-2 block text-sm font-bold text-[#111827]">
-                        1. Pilih Peran Pendaftaran
-                      </label>
-                      <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-                        {REGISTER_ROLES.map((r) => {
-                          const active = regRole === r;
-                          return (
-                            <button
-                              key={r}
-                              type="button"
-                              onClick={() => {
-                                setRegRole(r);
-                                setErrorText(null);
-                              }}
-                              className={`rounded-2xl border p-3 text-left transition-all ${
-                                active
-                                  ? 'border-[#111827] bg-[#111827] text-white shadow-soft'
-                                  : 'border-[#E5E7EB] bg-[#F7F8FC] text-[#111827] hover:bg-[#EDE9FE]/50'
-                              }`}
-                            >
-                              <UserCheck className="h-4 w-4" />
-                              <p className="mt-1.5 text-xs font-extrabold">{ROLE_LABELS[r]}</p>
-                            </button>
-                          );
-                        })}
+                  <form onSubmit={handleRegisterPreCheck} className="mt-7 space-y-6">
+                    {/* Step 1: NPSN Central Database Verification */}
+                    <div className="rounded-3xl border border-[#DCE8F8] bg-[#F8FBFF] p-5 space-y-3">
+                      <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#1D6FE2]">
+                        <Building2 className="h-4 w-4" />
+                        1. Validasi NPSN dengan Database Pusat Dinas
+                      </p>
+                      <div className="flex flex-col gap-3 sm:flex-row">
+                        <input
+                          type="text"
+                          maxLength={8}
+                          value={regNpsn}
+                          onChange={(e) => {
+                            setRegNpsn(e.target.value.replace(/\D/g, ''));
+                            setVerifiedSchool(null);
+                            setNpsnError(null);
+                          }}
+                          placeholder="Masukkan 8 angka NPSN (contoh: 20560001)"
+                          className="flex-1 rounded-2xl border border-[#E5E7EB] bg-white px-4 py-3 font-mono text-sm text-[#111827]"
+                        />
+                        <button
+                          type="button"
+                          disabled={verifyingNpsn}
+                          onClick={() => void handleVerifyNpsn()}
+                          className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#111827] px-5 py-3 text-sm font-extrabold text-white hover:bg-[#1F2937] disabled:opacity-60"
+                        >
+                          <Search className="h-4 w-4" />
+                          <span>{verifyingNpsn ? 'Memeriksa...' : 'Cek NPSN di Data Dinas'}</span>
+                        </button>
                       </div>
+
+                      {npsnError && (
+                        <p className="rounded-xl bg-[#FEF2F2] px-3.5 py-2 text-xs font-semibold text-[#991B1B]">
+                          {npsnError}
+                        </p>
+                      )}
+
+                      {verifiedSchool && (
+                        <div className="flex items-start gap-2.5 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] p-3.5 text-xs text-[#14532D]">
+                          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
+                          <div>
+                            <p className="font-extrabold">
+                              Terverifikasi di Data Pusat: {verifiedSchool.school_name}
+                            </p>
+                            <p className="mt-0.5 text-[#166534]">
+                              NPSN {verifiedSchool.npsn} • Wilayah tercatat:{' '}
+                              {verifiedSchool.district_name}, {verifiedSchool.kelurahan}
+                            </p>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Basic Account Fields */}
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="reg-name"
-                          className="mb-1.5 block text-sm font-bold text-[#374151]"
-                        >
-                          Nama Lengkap (beserta gelar bila ada)
-                        </label>
-                        <input
-                          id="reg-name"
-                          type="text"
-                          value={regName}
-                          onChange={(e) => setRegName(e.target.value)}
-                          placeholder="Contoh: Siti Aminah, S.Pd."
-                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
-                        />
-                      </div>
+                    {/* Step 2: Searchable Surabaya Address */}
+                    <div className="space-y-3">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#374151]">
+                        2. Detail Alamat Wilayah Surabaya (Pencarian Otomatis)
+                      </p>
+                      <SurabayaAddressSelector
+                        district={regDistrict}
+                        kelurahan={regKelurahan}
+                        postalCode={regPostalCode}
+                        onChange={({ district, kelurahan, postalCode }) => {
+                          setRegDistrict(district);
+                          setRegKelurahan(kelurahan);
+                          setRegPostalCode(postalCode);
+                        }}
+                      />
+                    </div>
 
-                      <div>
-                        <label
-                          htmlFor="reg-email"
-                          className="mb-1.5 block text-sm font-bold text-[#374151]"
-                        >
-                          Alamat Email Aktif
-                        </label>
-                        <input
-                          id="reg-email"
-                          type="email"
-                          value={regEmail}
-                          onChange={(e) => setRegEmail(e.target.value)}
-                          placeholder="nama@lembaga.sch.id"
-                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
-                        />
-                      </div>
+                    {/* Step 3: Account Identity */}
+                    <div className="space-y-3">
+                      <p className="text-xs font-extrabold uppercase tracking-wider text-[#374151]">
+                        3. Data Akun Kepala Satuan / Sekolah
+                      </p>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1.5 block text-xs font-bold text-[#374151]">
+                            Jenjang Satuan Pendidikan
+                          </label>
+                          <select
+                            value={regJenjang}
+                            onChange={(e) =>
+                              setRegJenjang(e.target.value as 'PAUD' | 'KB' | 'TK')
+                            }
+                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm font-semibold text-[#111827]"
+                          >
+                            <option value="PAUD">PAUD Terpadu / SPS / TPA</option>
+                            <option value="KB">Kelompok Bermain (KB)</option>
+                            <option value="TK">Taman Kanak-Kanak (TK)</option>
+                          </select>
+                        </div>
 
-                      <div>
-                        <label
-                          htmlFor="reg-pass"
-                          className="mb-1.5 block text-sm font-bold text-[#374151]"
-                        >
-                          Buat Kata Sandi (minimal 8 karakter)
-                        </label>
-                        <input
-                          id="reg-pass"
-                          type="password"
-                          value={regPass}
-                          onChange={(e) => setRegPass(e.target.value)}
-                          placeholder="Minimal 8 karakter"
-                          className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
-                        />
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="reg-wa"
-                          className="mb-1.5 block text-sm font-bold text-[#374151]"
-                        >
-                          Nomor WhatsApp (opsional)
-                        </label>
-                        <div className="relative">
-                          <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+                        <div>
+                          <label className="mb-1.5 block text-xs font-bold text-[#374151]">
+                            Nama Lengkap Kepala Satuan / Sekolah
+                          </label>
                           <input
-                            id="reg-wa"
-                            type="tel"
-                            value={regWhatsapp}
-                            onChange={(e) => setRegWhatsapp(e.target.value)}
-                            placeholder="08xxxxxxxxxx"
-                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-2.5 pl-10 pr-4 text-sm text-[#111827]"
+                            type="text"
+                            value={regName}
+                            onChange={(e) => setRegName(e.target.value)}
+                            placeholder="Contoh: Siti Aminah, S.Pd."
+                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
                           />
                         </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-bold text-[#374151]">
+                            Alamat Email Aktif
+                          </label>
+                          <input
+                            type="email"
+                            value={regEmail}
+                            onChange={(e) => setRegEmail(e.target.value)}
+                            placeholder="kepala@lembaga.sch.id"
+                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="mb-1.5 block text-xs font-bold text-[#374151]">
+                            Kata Sandi (minimal 8 karakter)
+                          </label>
+                          <input
+                            type="password"
+                            value={regPass}
+                            onChange={(e) => setRegPass(e.target.value)}
+                            placeholder="Minimal 8 karakter"
+                            className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2.5 text-sm text-[#111827]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <label className="mb-1.5 block text-xs font-bold text-[#374151]">
+                            Nomor WhatsApp Aktif (opsional)
+                          </label>
+                          <div className="relative">
+                            <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6B7280]" />
+                            <input
+                              type="tel"
+                              value={regWhatsapp}
+                              onChange={(e) => setRegWhatsapp(e.target.value)}
+                              placeholder="08xxxxxxxxxx"
+                              className="w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] py-2.5 pl-10 pr-4 text-sm text-[#111827]"
+                            />
+                          </div>
+                        </div>
                       </div>
                     </div>
-
-                    {/* Role-Specific Fields */}
-                    {regRole === 'KEPALA_TK' && (
-                      <div className="rounded-3xl border border-[#D8D0FF] bg-[#F7F5FF] p-4 space-y-4">
-                        <p className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-[#4C1D95]">
-                          <Building2 className="h-4 w-4" />
-                          Data Khusus Kepala Satuan / Sekolah
-                        </p>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="reg-jenjang"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              Jenjang Satuan Pendidikan
-                            </label>
-                            <select
-                              id="reg-jenjang"
-                              value={regJenjang}
-                              onChange={(e) =>
-                                setRegJenjang(e.target.value as 'PAUD' | 'KB' | 'TK')
-                              }
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm font-semibold text-[#111827]"
-                            >
-                              <option value="PAUD">PAUD Terpadu / SPS / TPA</option>
-                              <option value="KB">Kelompok Bermain (KB)</option>
-                              <option value="TK">Taman Kanak-Kanak (TK)</option>
-                            </select>
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="reg-npsn"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              NPSN (8 angka)
-                            </label>
-                            <input
-                              id="reg-npsn"
-                              type="text"
-                              maxLength={8}
-                              value={regNpsn}
-                              onChange={(e) => setRegNpsn(e.target.value.replace(/\D/g, ''))}
-                              placeholder="Contoh: 20560001"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="reg-school"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              Nama Satuan / Sekolah
-                            </label>
-                            <input
-                              id="reg-school"
-                              type="text"
-                              value={regSchoolName}
-                              onChange={(e) => setRegSchoolName(e.target.value)}
-                              placeholder="Contoh: TK Harapan Bunda"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-
-                          <div>
-                            <label
-                              htmlFor="reg-dist"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              Kecamatan &amp; Kelurahan
-                            </label>
-                            <div className="grid grid-cols-2 gap-2">
-                              <input
-                                id="reg-dist"
-                                type="text"
-                                value={regDistrict}
-                                onChange={(e) => setRegDistrict(e.target.value)}
-                                placeholder="Kecamatan"
-                                className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm text-[#111827]"
-                              />
-                              <input
-                                type="text"
-                                value={regKelurahan}
-                                onChange={(e) => setRegKelurahan(e.target.value)}
-                                placeholder="Kelurahan"
-                                className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-3 py-2.5 text-sm text-[#111827]"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {(regRole === 'PENGAWAS' || regRole === 'KOORDINATOR') && (
-                      <div className="rounded-3xl border border-[#FDE68A] bg-[#FFFBEB] p-4 space-y-4">
-                        <p className="text-xs font-extrabold uppercase tracking-wider text-[#92400E]">
-                          Data Khusus {ROLE_LABELS[regRole]}
-                        </p>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="reg-nip"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              NIP / Nomor Pegawai
-                            </label>
-                            <input
-                              id="reg-nip"
-                              type="text"
-                              value={regNip}
-                              onChange={(e) => setRegNip(e.target.value)}
-                              placeholder="Masukkan NIP"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="reg-wilayah"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              Wilayah Kecamatan Binaan
-                            </label>
-                            <input
-                              id="reg-wilayah"
-                              type="text"
-                              value={regDistrict}
-                              onChange={(e) => setRegDistrict(e.target.value)}
-                              placeholder="Contoh: Gubeng, Tegalsari"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {regRole === 'PIMPINAN' && (
-                      <div className="rounded-3xl border border-[#BBF7D0] bg-[#F0FDF4] p-4 space-y-4">
-                        <p className="text-xs font-extrabold uppercase tracking-wider text-[#15803D]">
-                          Data Khusus Pimpinan Dinas
-                        </p>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div>
-                            <label
-                              htmlFor="reg-jabatan"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              Nama Jabatan
-                            </label>
-                            <input
-                              id="reg-jabatan"
-                              type="text"
-                              value={regJabatan}
-                              onChange={(e) => setRegJabatan(e.target.value)}
-                              placeholder="Contoh: Kepala Bidang Pembinaan"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-                          <div>
-                            <label
-                              htmlFor="reg-nip-pimpinan"
-                              className="mb-1.5 block text-xs font-bold text-[#374151]"
-                            >
-                              NIP (opsional)
-                            </label>
-                            <input
-                              id="reg-nip-pimpinan"
-                              type="text"
-                              value={regNip}
-                              onChange={(e) => setRegNip(e.target.value)}
-                              placeholder="Masukkan NIP"
-                              className="w-full rounded-2xl border border-[#E5E7EB] bg-white px-4 py-2.5 text-sm text-[#111827]"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    )}
 
                     {errorText && (
                       <p className="rounded-2xl bg-[#FEF2F2] px-4 py-2.5 text-sm font-semibold text-[#991B1B]">
@@ -1022,25 +982,29 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                       </button>
                       <button
                         type="submit"
-                        disabled={loading}
-                        className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-extrabold text-white shadow-soft hover:bg-[#1F2937] disabled:opacity-60"
+                        disabled={loading || !verifiedSchool}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-extrabold text-white shadow-soft hover:bg-[#1F2937] disabled:opacity-50"
                       >
                         <UserPlus className="h-4 w-4" />
-                        <span>{loading ? 'Mengirim Permohonan...' : 'Kirim Pendaftaran'}</span>
+                        <span>{loading ? 'Mengirim...' : 'Ajukan Pendaftaran'}</span>
                       </button>
                     </div>
                   </form>
                 )}
-              </motion.section>
-            )}
-          </AnimatePresence>
-        </main>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+      </main>
 
-        {/* Clean Footer */}
-        <footer className="text-center text-xs font-medium text-[#6B7280]">
-          MUTU PAUD 360+ • Sistem Pendampingan Mutu Satuan Pendidikan
-        </footer>
-      </div>
+      <ConfirmDialog
+        open={confirmRegOpen}
+        title="Kirim Pendaftaran Kepala Satuan / Sekolah?"
+        description={`Pastikan data untuk ${verifiedSchool?.school_name ?? ''} (NPSN ${verifiedSchool?.npsn ?? ''}) di Kec. ${regDistrict}, Kel. ${regKelurahan} (${regPostalCode}) sudah benar sebelum dikirim ke Admin Dinas.`}
+        confirmLabel="Ya, Kirim Pendaftaran"
+        onCancel={() => setConfirmRegOpen(false)}
+        onConfirm={() => void executeRegister()}
+      />
     </div>
   );
 };

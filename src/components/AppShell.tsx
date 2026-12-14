@@ -26,6 +26,7 @@ import { PAGE_LABELS, ROLE_LABELS } from '../lib/plainLanguage';
 import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type { MenuId, UserSession } from '../types/mutu';
 import { BrandLogo } from './BrandLogo';
+import { ThemeToggle } from './ThemeToggle';
 import { EASE_PREMIUM, SPRING_SNAPPY } from './MotionPrimitives';
 
 export interface NavItemDef {
@@ -324,6 +325,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   )}
                 </motion.button>
               )}
+
+              {/* Dark/Light Theme Toggle with Micro-Animation */}
+              <ThemeToggle compact />
 
               {/* Single Clean User Identity Chip + Popover */}
               <motion.button

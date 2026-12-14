@@ -46,6 +46,7 @@ export const CONTRACT_ACTIONS = [
   'demo.switchRole',
   'demo.resetSeed',
   'dashboard.summary',
+  'schools.lookupByNpsn',
   'schools.list',
   'schools.get',
   'schools.create',
@@ -64,6 +65,8 @@ export const CONTRACT_ACTIONS = [
   'recipes.bankList',
   'recipes.generateDraft',
   'recipes.approve',
+  'recipes.assignCoaching',
+  'recipes.saveBank',
   'actions.list',
   'actions.updateProgress',
   'verification.submit',
@@ -339,55 +342,68 @@ function handleSimulatedAction<T>(
   simStore.session = activeSession;
 
   switch (action) {
+    case 'schools.lookupByNpsn': {
+      const npsn = String(payload.npsn || '').replace(/\D/g, '').trim();
+      if (npsn.length !== 8) {
+        return simErr('VALIDATION_ERROR', 'NPSN harus terdiri dari 8 angka.');
+      }
+      const match = simStore.schools.find((s) => s.npsn === npsn);
+      if (!match) {
+        return simErr(
+          'NOT_FOUND',
+          'NPSN tidak ditemukan di database pusat Dinas. Hubungi Admin Dinas untuk mendaftarkan satuan pendidikan Anda terlebih dahulu.'
+        );
+      }
+      const alreadyRegistered = simStore.users.some(
+        (u) => u.role === 'KEPALA_TK' && (u.meta_detail?.includes(npsn) || u.username.toLowerCase().includes(npsn)) && u.status !== 'REJECTED'
+      );
+      return simOk({
+        found: true,
+        already_registered: alreadyRegistered,
+        school: {
+          school_id: match.school_id,
+          npsn: match.npsn,
+          school_name: match.school_name,
+          district_name: match.district_name,
+          kelurahan: match.kelurahan,
+          principal_name: match.principal_name,
+        },
+      } as unknown as T);
+    }
     case 'auth.register': {
       const role = (payload.role as RoleCode) || 'KEPALA_TK';
-      if (role === 'ADMIN_DISPENDIK') {
-        return simErr('FORBIDDEN', 'Akun Admin Dinas hanya dapat dibuat oleh Admin utama.');
+      if (role !== 'KEPALA_TK') {
+        return simErr('FORBIDDEN', 'Pendaftaran mandiri hanya dibuka untuk Kepala Satuan / Sekolah. Akun internal Dinas dibuat oleh Admin Dinas.');
       }
       const email = String(payload.email || '').trim().toLowerCase();
       const fullName = String(payload.full_name || '').trim();
       const passphrase = String(payload.passphrase || '');
-      if (!email || !email.includes('@') || !fullName || passphrase.length < 12) {
-        return simErr('VALIDATION_ERROR', 'Nama lengkap, email yang valid, dan kata sandi minimal 12 karakter wajib diisi.');
+      const npsn = String(payload.npsn || '').replace(/\D/g, '').trim();
+      if (!email || !email.includes('@') || !fullName || passphrase.length < 8) {
+        return simErr('VALIDATION_ERROR', 'Nama lengkap, email valid, dan kata sandi minimal 8 karakter wajib diisi.');
+      }
+      if (npsn.length !== 8) {
+        return simErr('VALIDATION_ERROR', 'NPSN (8 angka) wajib diisi dan harus terdaftar di database pusat Dinas.');
+      }
+      const centralSchool = simStore.schools.find((s) => s.npsn === npsn);
+      if (!centralSchool) {
+        return simErr('NOT_FOUND', 'NPSN tidak terdaftar di database pusat Dinas. Pastikan NPSN benar atau hubungi Admin Dinas.');
       }
       if (simStore.users.some((u) => u.username.toLowerCase() === email)) {
         return simErr('CONFLICT', 'Alamat email ini sudah terdaftar.');
       }
       const userId = `USR-REG-${String(simStore.users.length + 1).padStart(3, '0')}`;
-      const detailParts = [
-        payload.jenjang ? `Jenjang: ${String(payload.jenjang)}` : '',
-        payload.school_name ? `Lembaga: ${String(payload.school_name)}` : '',
-        payload.npsn ? `NPSN: ${String(payload.npsn)}` : '',
-        payload.nip ? `NIP: ${String(payload.nip)}` : '',
-        payload.district_name ? `Wilayah: ${String(payload.district_name)}` : '',
-        payload.jabatan ? `Jabatan: ${String(payload.jabatan)}` : '',
-        payload.whatsapp ? `WA: ${String(payload.whatsapp)}` : '',
-      ].filter(Boolean);
       simStore.users.unshift({
         user_id: userId,
         username: email,
         full_name: fullName,
-        role,
+        role: 'KEPALA_TK',
         active: false,
         status: 'PENDING',
-        meta_detail: detailParts.join(' • '),
+        meta_detail: `NPSN ${npsn} • ${centralSchool.school_name} • ${String(payload.district_name || centralSchool.district_name)}, ${String(payload.kelurahan || centralSchool.kelurahan)} (${String(payload.postal_code || '')})`,
       });
-      appendSimLog('auth.register', 'users', userId, 'SUCCESS', `Pendaftaran akun baru (${role}) menunggu persetujuan Admin`);
-      return simOk({ user_id: userId, status: 'PENDING' } as unknown as T);
-    }
-    case 'users.approve': {
-      if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
-        return simErr('FORBIDDEN', 'Hanya Admin Dinas Pendidikan yang dapat menyetujui pendaftaran akun.');
-      }
-      const targetId = String(payload.user_id || '');
-      const decision = String(payload.decision || 'APPROVE').toUpperCase();
-      simStore.users = simStore.users.map((u) =>
-        u.user_id === targetId
-          ? { ...u, active: decision !== 'REJECT', status: decision === 'REJECT' ? 'REJECTED' : 'ACTIVE' }
-          : u
-      );
-      appendSimLog('users.approve', 'users', targetId, 'SUCCESS', `Pendaftaran akun: ${decision}`);
-      return simOk({ user_id: targetId, status: decision === 'REJECT' ? 'REJECTED' : 'ACTIVE' } as unknown as T);
+      appendSimLog('auth.register', 'master_pengguna', userId, 'SUCCESS', `Pendaftaran Kepala Satuan ${fullName} (${centralSchool.school_name})`);
+      return simOk({ user_id: userId, status: 'PENDING', school_name: centralSchool.school_name } as unknown as T);
     }
     case 'auth.login': {
       const email = String(payload.email || payload.username || '').trim().toLowerCase();
@@ -729,6 +745,68 @@ function handleSimulatedAction<T>(
       appendSimLog('recipes.approve', 'recipe_plans', recipeId, 'SUCCESS', 'Resep mutu disetujui Pengawas.');
       return simOk({ recipe: simStore.recipes[idx] } as unknown as T);
     }
+    case 'recipes.assignCoaching': {
+      if (!activeSession || !['KOORDINATOR', 'ADMIN_DISPENDIK'].includes(activeSession.role)) {
+        return simErr('FORBIDDEN', 'Hanya Koordinator atau Admin Dinas yang dapat merangkai dan menerapkan resep pembinaan.');
+      }
+      const schoolId = String(payload.school_id || '');
+      const auditId = String(payload.audit_id || '');
+      const school = simStore.schools.find((s) => s.school_id === schoolId);
+      const schoolName = String(payload.school_name || school?.school_name || 'Satuan Pendidikan');
+      const title = String(payload.title || 'Paket Pembinaan 30 Hari').trim();
+      const steps = Array.isArray(payload.steps) ? (payload.steps as string[]).filter((s) => String(s).trim()) : [];
+      if (!schoolId || steps.length === 0) {
+        return simErr('VALIDATION_ERROR', 'Pilih satuan pendidikan dan minimal satu langkah pembinaan.');
+      }
+      const targetDays = Number(payload.target_days || 30);
+      const dueDate = new Date(Date.now() + targetDays * 86400000).toISOString().slice(0, 10);
+      const mentorName = String(payload.owner_name || activeSession.full_name);
+      const created: ActionItemRecord[] = steps.map((stepTitle, idx) => ({
+        action_id: `ACT-COACH-${Date.now()}-${idx + 1}`,
+        recipe_id: `REC-COACH-${Date.now()}`,
+        audit_id: auditId,
+        school_id: schoolId,
+        school_name: schoolName,
+        recipe_code: `COACH-${idx + 1}`,
+        title: String(stepTitle).trim(),
+        actor_code: mentorName,
+        due_date: dueDate,
+        execution_status: 'disetujui',
+        verification_status: 'V0',
+        achievement_score: null,
+        executor_user_id: activeSession.user_id,
+        executor_name: school?.principal_name || 'Kepala Satuan',
+        evidence_note: `Paket Pembinaan: ${title} • Pendamping: ${mentorName}`,
+        evidence_privacy: 'PRIVATE',
+        is_dummy: false,
+        updated_at: new Date().toISOString(),
+      }));
+      simStore.actions = [...created, ...simStore.actions];
+      appendSimLog('recipes.assignCoaching', 'actions', schoolId, 'SUCCESS', `Menerapkan ${created.length} langkah pembinaan (${title}) ke ${schoolName}.`);
+      return simOk({ created_count: created.length, items: created } as unknown as T);
+    }
+    case 'recipes.saveBank': {
+      if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
+        return simErr('FORBIDDEN', 'Hanya Admin Dinas yang dapat menambah templat Bank Resep.');
+      }
+      const title = String(payload.title || '').trim();
+      const actionSummary = String(payload.action_steps || payload.action_summary || '').trim();
+      if (!title || !actionSummary) {
+        return simErr('VALIDATION_ERROR', 'Judul resep dan langkah aksi wajib diisi.');
+      }
+      const newItem = {
+        code: `REC-ADM-${RECIPE_BANK.length + 1}`,
+        domain: (String(payload.domain || 'QPI') as 'QPI' | 'IKL' | 'EKUITAS'),
+        trigger_indicator: String(payload.target_indicator || 'Q01'),
+        title,
+        action_summary: actionSummary,
+        target_days: Number(payload.estimated_days || 30),
+        actor_code: String(payload.actor_code || 'Kepala Satuan & Pengawas'),
+      };
+      RECIPE_BANK.unshift(newItem);
+      appendSimLog('recipes.saveBank', 'bank_resep', newItem.code, 'SUCCESS', `Menambahkan templat Bank Resep: ${title}`);
+      return simOk({ item: newItem, bank: RECIPE_BANK } as unknown as T);
+    }
     case 'actions.list': {
       if (!activeSession) return simErr('UNAUTHORIZED', 'Sesi belum aktif.');
       const items =
@@ -867,18 +945,66 @@ function handleSimulatedAction<T>(
       if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
         return simErr('FORBIDDEN', 'Hanya ADMIN_DISPENDIK yang dapat mengesahkan versi konfigurasi.');
       }
+      const nextWeights = (payload.weights as AppConfigRecord['weights'] | undefined) ?? simStore.config.weights;
+      const nextSla = (payload.sla_days as AppConfigRecord['sla_days'] | undefined) ?? simStore.config.sla_days;
       simStore.config = {
         ...simStore.config,
         config_version: String(payload.config_version || 'SRS-1.0.1'),
+        weights: nextWeights,
+        sla_days: nextSla,
         approved_by: activeSession.full_name,
         approved_at: new Date().toISOString(),
       };
-      appendSimLog('config.approveVersion', 'config_versions', simStore.config.config_version, 'SUCCESS', 'Konfigurasi disahkan.');
+      appendSimLog('config.approveVersion', 'config_versions', simStore.config.config_version, 'SUCCESS', 'Bobot, batas waktu, dan versi konfigurasi disahkan.');
       return simOk({ config: simStore.config } as unknown as T);
     }
     case 'users.manage': {
       if (!activeSession || activeSession.role !== 'ADMIN_DISPENDIK') {
         return simErr('FORBIDDEN', 'Hanya ADMIN_DISPENDIK yang dapat mengelola pengguna.');
+      }
+      const op = String(payload.operation || 'list').toLowerCase();
+      if (op === 'create') {
+        const email = String(payload.email || '').trim().toLowerCase();
+        const fullName = String(payload.full_name || '').trim();
+        const role = String(payload.role || 'PENGAWAS').trim().toUpperCase() as RoleCode;
+        if (!email || !fullName) {
+          return simErr('VALIDATION_ERROR', 'Nama lengkap dan alamat email wajib diisi.');
+        }
+        if (simStore.users.some((u) => u.username.toLowerCase() === email)) {
+          return simErr('CONFLICT', 'Alamat email sudah terdaftar.');
+        }
+        const newUser = {
+          user_id: `USR-${Date.now().toString().slice(-6)}`,
+          username: email,
+          full_name: fullName,
+          role,
+          active: true,
+          status: 'ACTIVE' as const,
+          meta_detail: String(payload.meta_detail || 'Dibuat oleh Admin Master'),
+        };
+        simStore.users = [newUser, ...simStore.users];
+        appendSimLog('users.manage', 'users', newUser.user_id, 'SUCCESS', `Admin menambahkan akun ${fullName} (${role}).`);
+        return simOk({ user: newUser, users: simStore.users } as unknown as T);
+      }
+      if (op === 'toggle_active') {
+        const userId = String(payload.user_id || '');
+        const idx = simStore.users.findIndex((u) => u.user_id === userId);
+        if (idx === -1) return simErr('NOT_FOUND', 'Pengguna tidak ditemukan.');
+        const nextActive = !simStore.users[idx].active;
+        simStore.users[idx] = {
+          ...simStore.users[idx],
+          active: nextActive,
+          status: nextActive ? 'ACTIVE' : 'REJECTED',
+        };
+        appendSimLog('users.manage', 'users', userId, 'SUCCESS', `Status akun diubah menjadi ${nextActive ? 'Aktif' : 'Nonaktif'}.`);
+        return simOk({ user: simStore.users[idx], users: simStore.users } as unknown as T);
+      }
+      if (op === 'reset_password') {
+        const userId = String(payload.user_id || '');
+        const idx = simStore.users.findIndex((u) => u.user_id === userId);
+        if (idx === -1) return simErr('NOT_FOUND', 'Pengguna tidak ditemukan.');
+        appendSimLog('users.manage', 'users', userId, 'SUCCESS', `Kata sandi akun ${simStore.users[idx].full_name} direset oleh Admin.`);
+        return simOk({ reset: true, user_id: userId } as unknown as T);
       }
       return simOk({ users: simStore.users } as unknown as T);
     }
@@ -907,6 +1033,9 @@ function handleSimulatedAction<T>(
       simStore.schools = simStore.schools.filter((s) => !s.is_dummy);
       appendSimLog('admin.purgeSeed', 'schools', 'DUMMY-ALL', 'SUCCESS', 'Data dummy dibersihkan.');
       return simOk({ purged: true } as unknown as T);
+    }
+    default: {
+      return simErr('UNKNOWN_ACTION', `Aksi tidak dikenali: ${String(action)}`);
     }
   }
 }
