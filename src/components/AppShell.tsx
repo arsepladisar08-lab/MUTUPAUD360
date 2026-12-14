@@ -22,7 +22,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { usePwaInstall } from '../hooks/usePwaInstall';
-import { ACTIVE_CYCLE_LABEL, PAGE_LABELS, ROLE_LABELS } from '../lib/plainLanguage';
+import { PAGE_LABELS, ROLE_LABELS } from '../lib/plainLanguage';
 import { ROLE_ALLOWED_MENUS } from '../lib/roleAccess';
 import type { MenuId, UserSession } from '../types/mutu';
 import { BrandLogo } from './BrandLogo';
@@ -255,34 +255,24 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2.5">
               {activeMenu !== 'M00' ? (
-                <>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    onClick={handleBackClick}
-                    title="Kembali (Alt + Panah Kiri)"
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
-                  >
-                    <ArrowLeft className="h-3.5 w-3.5" />
-                    <span>Kembali</span>
-                  </motion.button>
-                  <span className="truncate text-sm font-extrabold text-[#111827]">
-                    {PAGE_LABELS[activeMenu]}
-                  </span>
-                </>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={handleBackClick}
+                  title="Kembali (Alt + Panah Kiri)"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#111827] shadow-soft transition-colors hover:bg-[#111827] hover:text-white"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Kembali</span>
+                </motion.button>
               ) : (
                 <div className="flex items-center gap-2.5">
                   <div className="lg:hidden">
                     <BrandLogo compact />
                   </div>
-                  <div className="hidden lg:block">
-                    <p className="text-sm font-extrabold leading-tight text-[#111827]">
-                      Beranda
-                    </p>
-                    <p className="text-[11px] font-medium text-[#111827]/65">
-                      {ACTIVE_CYCLE_LABEL}
-                    </p>
-                  </div>
+                  <p className="hidden text-sm font-extrabold tracking-tight text-[#111827] lg:block">
+                    Beranda
+                  </p>
                 </div>
               )}
             </div>

@@ -85,7 +85,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           prefix="Laporan &"
           highlight="unduhan resmi"
           highlightClass="bg-[#FCE7F3]"
-          subtitle="Unduh rekapitulasi mutu satuan pendidikan (PAUD, KB, dan TK) dalam format Excel atau cetak dokumen resmi PDF."
+          subtitle="Unduh rekapitulasi mutu satuan pendidikan dalam format Excel atau cetak dokumen resmi PDF."
         />
       </div>
 
@@ -144,14 +144,14 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       <article className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
         <PrintFormalHeader
           documentTitle="Laporan Rekapitulasi Mutu & Pembinaan Satuan Pendidikan"
-          documentSubtitle={`Ringkasan kondisi mutu pendidikan dan kelengkapan layanan anak seluruh jenjang (PAUD, KB, dan TK) — ${ACTIVE_CYCLE_LABEL}.`}
+          documentSubtitle={`Ringkasan kondisi mutu pendidikan dan kelengkapan layanan anak seluruh satuan pendidikan — ${ACTIVE_CYCLE_LABEL}.`}
           documentCode="LAP-MP360-2026"
           scopeLabel={`Dicetak oleh: ${session.full_name} (${ROLE_LABELS[session.role]})`}
         />
 
         <div className="no-print mb-4 border-b border-[#E5E7EB] pb-3">
           <h2 className="text-lg font-extrabold text-[#111827]">
-            Pratinjau Rekapitulasi Satuan Pendidikan ({ACTIVE_CYCLE_LABEL})
+            Pratinjau Rekapitulasi Satuan Pendidikan
           </h2>
           <p className="text-sm text-[#4B5563]">
             Tabel di bawah ini otomatis diformat dengan kop resmi MUTU PAUD 360+ saat dicetak ke PDF.

@@ -163,21 +163,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       </section>
 
-      {/* Clean Empty State when there is no activity yet */}
+      {/* Clean Empty State when there is no activity yet (no duplicate CTA button) */}
       {!hasActivity && (
-        <section className="rounded-[28px] border border-dashed border-[#D8D0FF] bg-white p-8 text-center shadow-soft">
-          <h2 className="text-lg font-extrabold text-[#111827]">Belum Ada Aktivitas Tercatat</h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-[#4B5563]">{greeting.emptyHint}</p>
-          <div className="mt-5 flex justify-center">
-            <button
-              type="button"
-              onClick={primaryBannerAction.onClick}
-              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1F2937]"
-            >
-              <span>{primaryBannerAction.label}</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+        <section className="rounded-[28px] border border-dashed border-[#D8D0FF] bg-white p-7 text-center shadow-soft">
+          <h2 className="text-base font-extrabold text-[#111827]">Belum Ada Aktivitas Tercatat</h2>
+          <p className="mx-auto mt-1.5 max-w-xl text-sm text-[#4B5563]">{greeting.emptyHint}</p>
         </section>
       )}
 

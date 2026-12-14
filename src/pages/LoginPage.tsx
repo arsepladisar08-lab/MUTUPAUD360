@@ -10,13 +10,11 @@ import {
   LogIn,
   Mail,
   Phone,
-  ShieldCheck,
-  Sparkles,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
-import { EASE_PREMIUM, SPRING_SNAPPY } from '../components/MotionPrimitives';
+import { EASE_PREMIUM } from '../components/MotionPrimitives';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { IS_DEMO_MODE, IS_LIVE_BACKEND } from '../lib/gasClient';
 import { ACTIVE_CYCLE_LABEL, ROLE_LABELS } from '../lib/plainLanguage';
@@ -224,36 +222,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 <span className="hidden sm:inline">Pasang Aplikasi</span>
               </motion.button>
             )}
-            {view === 'onboarding' ? (
-              <>
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => {
-                    setErrorText(null);
-                    setRegSuccess(false);
-                    setView('register');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-bold text-[#111827] shadow-soft hover:bg-[#EDE9FE]"
-                >
-                  <UserPlus className="h-4 w-4" />
-                  <span>Daftar</span>
-                </motion.button>
-                <motion.button
-                  type="button"
-                  whileHover={{ scale: 1.03 }}
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => {
-                    setErrorText(null);
-                    setView('login');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-sm font-bold text-white shadow-soft hover:bg-[#1F2937]"
-                >
-                  <LogIn className="h-4 w-4" />
-                  <span>Masuk Akun</span>
-                </motion.button>
-              </>
-            ) : (
+            {view === 'onboarding' ? null : (
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03 }}
@@ -281,135 +250,84 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.32, ease: EASE_PREMIUM }}
-                className="relative w-full overflow-hidden rounded-[32px] border border-[#DCE8F8] bg-[#F8FBFF] shadow-floating"
+                className="relative w-full overflow-hidden rounded-[32px] border border-[#DCE8F8] bg-[#F8FBFF] shadow-[0_18px_46px_-16px_rgba(15,37,68,0.16)]"
               >
-                {/* Gambar menyatu langsung di dalam Bento Banner */}
+                {/* Gambar panoramik bersih tanpa stiker atau teks penghalang */}
                 <img
                   src="/hero-vision-muslim.jpg"
                   alt="Pendampingan mutu pendidikan yang ramah, bermutu, dan berakhlak"
-                  className="h-52 w-full object-cover object-right sm:h-64 lg:absolute lg:inset-0 lg:h-full lg:w-full"
+                  className="h-56 w-full object-cover object-right sm:h-72 lg:absolute lg:inset-0 lg:h-full lg:w-full"
                 />
-                <div className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[46%] lg:to-transparent" />
+                <div className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[44%] lg:to-transparent" />
 
-                <div className="relative z-10 grid items-center gap-6 p-6 sm:p-10 lg:grid-cols-12">
-                  <div className="space-y-5 lg:col-span-8">
-                    <AnimatePresence mode="wait">
-                      <motion.div
-                        key={slideIndex}
-                        initial={{ opacity: 0, x: 14 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -14 }}
-                        transition={{ duration: 0.25, ease: EASE_PREMIUM }}
-                        className="space-y-4"
-                      >
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
-                          <Sparkles className="h-3.5 w-3.5 text-[#7C3AED]" />
-                          {slide.badge}
-                        </span>
+                <div className="relative z-10 p-6 sm:p-10 lg:max-w-[54%] lg:py-14 lg:pl-12 lg:pr-6">
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={slideIndex}
+                      initial={{ opacity: 0, x: 14 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -14 }}
+                      transition={{ duration: 0.25, ease: EASE_PREMIUM }}
+                      className="space-y-3.5"
+                    >
+                      <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">
+                        {slide.badge}
+                      </p>
 
-                        <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-[#111827] sm:text-4xl">
-                          {slide.titlePrefix}{' '}
-                          <span
-                            className={`inline-block rounded-2xl px-2.5 py-0.5 ${slide.highlightBg}`}
-                          >
-                            {slide.titleHighlight}
-                          </span>{' '}
-                          {slide.titleSuffix}
-                        </h1>
+                      <h1 className="text-2xl font-extrabold leading-[1.16] tracking-tight text-[#0F2544] sm:text-4xl">
+                        {slide.titlePrefix}{' '}
+                        <span className="text-[#1D6FE2]">{slide.titleHighlight}</span>{' '}
+                        {slide.titleSuffix}
+                      </h1>
 
-                        <p className="max-w-2xl text-sm leading-relaxed text-[#1F2937] sm:text-base">
-                          {slide.description}
-                        </p>
-                      </motion.div>
-                    </AnimatePresence>
+                      <p className="max-w-lg text-sm leading-relaxed text-[#334155] sm:text-base">
+                        {slide.description}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
 
-                    {/* Slide Dots + Actions */}
-                    <div className="space-y-4 pt-2">
-                      <div className="flex items-center gap-2">
-                        {ONBOARDING_SLIDES.map((_, idx) => (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() => setSlideIndex(idx)}
-                            aria-label={`Halaman pengantar ${idx + 1}`}
-                            className={`h-2.5 rounded-full transition-all ${
-                              idx === slideIndex
-                                ? 'w-9 bg-[#111827]'
-                                : 'w-2.5 bg-white/80 hover:bg-white'
-                            }`}
-                          />
-                        ))}
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        {slideIndex < ONBOARDING_SLIDES.length - 1 ? (
-                          <motion.button
-                            type="button"
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => setSlideIndex((i) => i + 1)}
-                            className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-3 text-sm font-extrabold text-white shadow-soft hover:bg-[#1F2937]"
-                          >
-                            <span>Lanjut</span>
-                            <ArrowRight className="h-4 w-4" />
-                          </motion.button>
-                        ) : (
-                          <motion.button
-                            type="button"
-                            whileHover={{ scale: 1.02 }}
-                            whileTap={{ scale: 0.97 }}
-                            onClick={() => setView('login')}
-                            className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-3 text-sm font-extrabold text-white shadow-soft hover:bg-[#1F2937]"
-                          >
-                            <span>Masuk Akun Sekarang</span>
-                            <ArrowRight className="h-4 w-4" />
-                          </motion.button>
-                        )}
-
-                        <motion.button
+                  {/* Slide Dots + Clean Single-Action Controls */}
+                  <div className="mt-6 space-y-5">
+                    <div className="flex items-center gap-2">
+                      {ONBOARDING_SLIDES.map((_, idx) => (
+                        <button
+                          key={idx}
                           type="button"
-                          whileTap={{ scale: 0.97 }}
-                          onClick={() => setView('login')}
-                          className="rounded-full bg-white/95 px-5 py-3 text-sm font-bold text-[#111827] shadow-soft hover:bg-white"
-                        >
-                          Langsung Masuk
-                        </motion.button>
-
-                        <motion.button
-                          type="button"
-                          whileTap={{ scale: 0.97 }}
-                          onClick={() => {
-                            setRegSuccess(false);
-                            setView('register');
-                          }}
-                          className="rounded-full border border-[#111827]/20 bg-white/75 px-5 py-3 text-sm font-bold text-[#111827] hover:bg-white"
-                        >
-                          Daftar Akun Baru
-                        </motion.button>
-                      </div>
+                          onClick={() => setSlideIndex(idx)}
+                          aria-label={`Halaman pengantar ${idx + 1}`}
+                          className={`h-2 rounded-full transition-all ${
+                            idx === slideIndex
+                              ? 'w-8 bg-[#1D6FE2]'
+                              : 'w-2 bg-[#CBD5E1] hover:bg-[#94A3B8]'
+                          }`}
+                        />
+                      ))}
                     </div>
-                  </div>
 
-                  {/* Floating Stitch Stickers inside the Bento Banner */}
-                  <div className="hidden flex-col items-end justify-center gap-4 lg:col-span-4 lg:flex">
-                    <motion.div
-                      key={`top-${slideIndex}`}
-                      initial={{ opacity: 0, y: -8, rotate: -3 }}
-                      animate={{ opacity: 1, y: 0, rotate: -2 }}
-                      transition={SPRING_SNAPPY}
-                      className="stitch-sticker rounded-full bg-[#FDE68A] px-4 py-2 text-xs font-extrabold text-[#111827]"
-                    >
-                      {slide.stickerTop}
-                    </motion.div>
-                    <motion.div
-                      key={`bot-${slideIndex}`}
-                      initial={{ opacity: 0, y: 8, rotate: 3 }}
-                      animate={{ opacity: 1, y: 0, rotate: 2 }}
-                      transition={SPRING_SNAPPY}
-                      className="stitch-sticker rounded-full bg-[#BBF7D0] px-4 py-2 text-xs font-extrabold text-[#111827]"
-                    >
-                      {slide.stickerBottom}
-                    </motion.div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <motion.button
+                        type="button"
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => setView('login')}
+                        className="inline-flex items-center gap-2 rounded-full bg-[#FFD426] px-6 py-3 text-sm font-extrabold text-[#0F2544] shadow-[0_6px_18px_-4px_rgba(250,204,21,0.55)] transition-colors hover:bg-[#FACC15]"
+                      >
+                        <ArrowRight className="h-4 w-4" />
+                        <span>Masuk Sekarang</span>
+                      </motion.button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => {
+                          setRegSuccess(false);
+                          setView('register');
+                        }}
+                        className="rounded-full border border-[#CBD5E1] bg-white px-5 py-3 text-sm font-bold text-[#0F2544] shadow-sm transition-colors hover:bg-[#F1F5F9]"
+                      >
+                        Daftar Akun Baru
+                      </motion.button>
+                    </div>
                   </div>
                 </div>
               </motion.section>
@@ -424,43 +342,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 transition={{ duration: 0.32, ease: EASE_PREMIUM }}
                 className="grid w-full items-stretch overflow-hidden rounded-[36px] border border-white/80 bg-white shadow-floating lg:grid-cols-12"
               >
-                {/* Left Bento Banner with integrated background image */}
-                <div className="relative hidden flex-col justify-between overflow-hidden p-8 lg:col-span-5 lg:flex">
+                {/* Left Premium Visual Panel — pure unobstructed photo with subtle poster gradient */}
+                <div className="relative hidden overflow-hidden bg-[#F8FBFF] lg:col-span-5 lg:block">
                   <img
                     src="/hero-vision-muslim.jpg"
                     alt="Pendampingan mutu pendidikan yang ramah, bermutu, dan berakhlak"
-                    className="absolute inset-0 h-full w-full object-cover object-right"
+                    className="h-full w-full object-cover object-right"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-b from-[#F8FBFF]/88 via-[#E0EEFF]/45 to-[#0F2544]/82" />
-
-                  <div className="relative z-10 space-y-4">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
-                      <ShieldCheck className="h-4 w-4 text-[#15803D]" />
-                      Portal Resmi Pembinaan PAUD
-                    </span>
-                    <h2 className="text-2xl font-extrabold leading-snug text-[#111827]">
-                      Satu akun untuk jenjang PAUD, KB, dan TK.
-                    </h2>
-                    <p className="text-sm leading-relaxed text-[#1F2937]">
-                      Tampilan beranda dan menu otomatis menyesuaikan peran akun Anda agar pekerjaan
-                      lebih fokus dan tertib.
-                    </p>
-                  </div>
-
-                  <div className="relative z-10 rounded-2xl bg-white/92 p-4 text-xs font-semibold text-[#111827] shadow-soft backdrop-blur-sm">
-                    Belum memiliki akun?{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorText(null);
-                        setRegSuccess(false);
-                        setView('register');
-                      }}
-                      className="font-extrabold text-[#6D28D9] underline"
-                    >
-                      Ajukan pendaftaran akun baru di sini.
-                    </button>
-                  </div>
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-[#0F2544]/10 via-transparent to-[#F8FBFF]/25" />
                 </div>
 
                 {/* Right Login Form */}
