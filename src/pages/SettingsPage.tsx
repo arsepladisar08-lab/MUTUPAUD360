@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { History, Settings, Trash2, Users } from 'lucide-react';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
-import type { AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu';
+import { ROLE_LABELS } from '../lib/plainLanguage';
+import type { RoleCode, AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu';
 
 interface SettingsPageProps {
   session: UserSession;
@@ -12,6 +13,28 @@ interface SettingsPageProps {
   logs: AuditLogRecord[];
   onApproveConfig: () => Promise<void>;
   onPurgeSeed: () => Promise<void>;
+}
+
+
+function formatRoleDisplay(role: string): string {
+  return (ROLE_LABELS as Record<string, string>)[role] ?? role;
+}
+
+function formatActivityAction(action: string): string {
+  const map: Record<string, string> = {
+    'auth.login': 'Masuk ke Sistem',
+    'auth.logout': 'Keluar dari Sistem',
+    'auth.register': 'Pendaftaran Akun Baru',
+    'users.approve': 'Persetujuan Akun Pengguna',
+    'schools.create': 'Tambah Data Satuan Pendidikan',
+    'schools.update': 'Pembaruan Data Satuan Pendidikan',
+    'audits.save': 'Penyimpanan Hasil Penilaian',
+    'audits.validate': 'Pengesahan Penilaian',
+    'actions.update': 'Pembaruan Rencana 30 Hari',
+    'verification.submit': 'Pemeriksaan Hasil Tindak Lanjut',
+    'config.update': 'Pembaruan Pengaturan Sistem',
+  };
+  return map[action] ?? 'Aktivitas Sistem';
 }
 
 export const SettingsPage: React.FC<SettingsPageProps> = ({
@@ -68,10 +91,10 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-base font-extrabold text-[#111827]">
-                Versi Konfigurasi {config.config_version} ({config.status})
+                Pengaturan Siklus Aktif
               </h2>
               <p className="font-mono text-xs text-[#6B7280]">
-                Formula: {config.formula_version} • Disahkan oleh {config.approved_by}
+                Disahkan oleh {config.approved_by}
               </p>
             </div>
             {isAdmin && (
@@ -99,7 +122,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
           <div className="mt-5 grid gap-4 md:grid-cols-3">
             <div className="rounded-[22px] bg-[#EDE9FE]/80 p-4 text-xs">
-              <p className="font-extrabold text-[#111827]">Bobot Dimensi QPI (100%)</p>
+              <p className="font-extrabold text-[#111827]">Bobot Dimensi Penilaian Mutu (100%)</p>
               <ul className="mt-2 space-y-1 font-mono">
                 <li>Pendidik &amp; Pembelajaran: {config.weights.pendidik}%</li>
                 <li>Tata Kelola: {config.weights.tata_kelola}%</li>
@@ -108,20 +131,20 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
               </ul>
             </div>
             <div className="rounded-[22px] bg-[#FEF3C7]/80 p-4 text-xs">
-              <p className="font-extrabold text-[#111827]">Ketentuan SLA (Hari Kalender)</p>
+              <p className="font-extrabold text-[#111827]">Batas Waktu Penanganan (Hari Kalender)</p>
               <ul className="mt-2 space-y-1 font-mono">
-                <li>P1: {config.sla_days.P1} hari</li>
-                <li>P2: {config.sla_days.P2} hari</li>
-                <li>P3: {config.sla_days.P3} hari</li>
-                <li>P4: {config.sla_days.P4} hari</li>
-                <li>BV: maks {config.sla_days.BV_WORKDAYS} hari kerja</li>
+                <li>Sangat Mendesak: {config.sla_days.P1} hari</li>
+                <li>Mendesak: {config.sla_days.P2} hari</li>
+                <li>Sedang: {config.sla_days.P3} hari</li>
+                <li>Terpantau Baik: {config.sla_days.P4} hari</li>
+                <li>Belum Diperiksa: maks {config.sla_days.BV_WORKDAYS} hari kerja</li>
               </ul>
             </div>
             <div className="rounded-[22px] bg-[#DCFCE7]/80 p-4 text-xs">
               <p className="font-extrabold text-[#111827]">Target Ekuitas Wilayah (E09)</p>
               <ul className="mt-2 space-y-1 font-mono">
-                <li>Cakupan P1 Tepat Waktu: &gt;= {config.equity_targets.p1_timely_min_percent}%</li>
-                <li>Equity Gap Maks: &lt;= {config.equity_targets.equity_gap_max_pp} pp</li>
+                <li>Target Pembinaan Mendesak Tepat Waktu: minimal {config.equity_targets.p1_timely_min_percent}%</li>
+                <li>Batas Selisih Pemerataan Antarwilayah: maksimal {config.equity_targets.equity_gap_max_pp} poin</li>
               </ul>
             </div>
           </div>
@@ -130,7 +153,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {tab === 'users' && (
         <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
-          <h2 className="text-sm font-extrabold text-[#111827]">Daftar Pengguna &amp; Peran RBAC</h2>
+          <h2 className="text-sm font-extrabold text-[#111827]">Daftar Pengguna &amp; Hak Akses</h2>
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[520px] text-left text-xs">
               <thead>
@@ -151,7 +174,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                   <tr key={u.user_id} className="hover:bg-[#EDE9FE]/30">
                     <td className="py-2.5 font-mono font-bold">{u.username}</td>
                     <td className="py-2.5 font-semibold text-[#111827]">{u.full_name}</td>
-                    <td className="py-2.5 font-mono text-xs">{u.role}</td>
+                    <td className="py-2.5 text-xs font-semibold text-[#374151]">{formatRoleDisplay(u.role)}</td>
                     <td className="py-2.5">
                       <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[10px] font-bold text-[#15803D]">
                         {u.status === 'PENDING' ? 'Menunggu Persetujuan' : u.status === 'REJECTED' ? 'Ditolak' : u.active ? 'Aktif' : 'Nonaktif'}
@@ -167,14 +190,14 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
 
       {tab === 'logs' && (
         <section className="rounded-[26px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
-          <h2 className="text-sm font-extrabold text-[#111827]">Log Audit Imutabel (Append-Only)</h2>
+          <h2 className="text-sm font-extrabold text-[#111827]">Riwayat Aktivitas Sistem</h2>
           <p className="mt-0.5 text-xs text-[#6B7280]">
-            Mencatat setiap aksi sah maupun percobaan penolakan RBAC (hanya dapat dilihat oleh ADMIN_DISPENDIK &amp; PIMPINAN di backend).
+            Mencatat seluruh aktivitas penting dan akses pengguna (khusus Admin Dinas &amp; Pimpinan Dinas).
           </p>
           <div className="mt-4 space-y-2">
             {logs.length === 0 ? (
               <p className="text-xs text-[#6B7280]">
-                Log tidak ditampilkan untuk peran {session.role}. Beralih ke peran Admin Dispendik atau Pimpinan untuk melihat log penuh.
+                Riwayat aktivitas tidak ditampilkan untuk peran {formatRoleDisplay(session.role)}. Gunakan akun Admin Dinas atau Pimpinan Dinas untuk melihat riwayat lengkap.
               </p>
             ) : (
               logs.map((l) => (
@@ -184,7 +207,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                 >
                   <div>
                     <p className="font-mono text-[11px] font-bold text-[#111827]">
-                      {l.action} • {l.actor_name} ({l.actor_role})
+                      {formatActivityAction(l.action)} • {l.actor_name} ({formatRoleDisplay(l.actor_role)})
                     </p>
                     <p className="mt-0.5 text-[#374151]">{l.detail}</p>
                   </div>
@@ -195,7 +218,7 @@ export const SettingsPage: React.FC<SettingsPageProps> = ({
                         : 'bg-[#DCFCE7] text-[#15803D]'
                     }`}
                   >
-                    {l.result}
+                    {l.result === 'DENIED' ? 'Ditolak' : 'Berhasil'}
                   </span>
                 </div>
               ))

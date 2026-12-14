@@ -36,7 +36,7 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
         prefix="Antrean"
         highlight="prioritas bina"
         highlightClass="bg-[#F3BCEB]"
-        subtitle="Urutan satuan PAUD yang perlu dibina, mulai dari yang paling mendesak hingga yang terpantau aman."
+        subtitle="Urutan satuan pendidikan yang perlu dibina, mulai dari yang paling mendesak hingga yang terpantau aman."
         rightSlot={
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FDE68A] px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
             <Clock className="h-3.5 w-3.5" />
@@ -50,7 +50,7 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
           <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-[#F7F8FC] text-xs uppercase tracking-wider text-[#4B5563]">
               <tr>
-                <th className="px-5 py-3.5">Satuan PAUD</th>
+                <th className="px-5 py-3.5">Satuan Pendidikan</th>
                 <th className="px-3 py-3.5">Tingkat Prioritas</th>
                 <th className="px-3 py-3.5">Masuk Antrean</th>
                 <th className="px-3 py-3.5">Batas Waktu</th>
@@ -184,11 +184,11 @@ export const PriorityQueuePage: React.FC<PriorityQueuePageProps> = ({
                     onChange={(e) => setNewPriority(e.target.value as PriorityLevel)}
                     className="mt-1.5 w-full rounded-2xl border border-[#E5E7EB] bg-[#F7F8FC] px-3.5 py-2.5 text-sm font-bold text-[#111827]"
                   >
-                    <option value="P0">Darurat (P0) — Ditangani segera</option>
-                    <option value="P1">Sangat Tinggi (P1) — Batas 30 hari</option>
-                    <option value="P2">Tinggi (P2) — Batas 60 hari</option>
-                    <option value="P3">Sedang (P3) — Batas 90 hari</option>
-                    <option value="P4">Rendah (P4) — Batas 180 hari</option>
+                    <option value="P0">Darurat — Ditangani segera</option>
+                    <option value="P1">Sangat Mendesak — Batas 30 hari</option>
+                    <option value="P2">Mendesak — Batas 60 hari</option>
+                    <option value="P3">Sedang — Batas 90 hari</option>
+                    <option value="P4">Terpantau Baik — Batas 180 hari</option>
                   </select>
                 </div>
                 <div>

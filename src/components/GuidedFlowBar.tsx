@@ -17,31 +17,30 @@ export const GUIDED_FLOWS: Record<
   { title: string; badge: string; steps: GuidedStepDef[] }
 > = {
   AUDIT_6_STEP: {
-    title: 'Alur Pemeriksaan & Pembinaan Satuan PAUD (6 Tahap)',
-    badge: 'Alur MVP',
+    title: 'Alur Pemeriksaan & Pembinaan Satuan Pendidikan (5 Tahap)',
+    badge: 'Panduan Bertahap',
     steps: [
-      { menu: 'M03', shortTitle: '1. Satuan PAUD', desc: 'Profil & data satuan' },
-      { menu: 'M04', shortTitle: '2. Cek Mutu', desc: '16 indikator QPI & Risiko' },
-      { menu: 'M05', shortTitle: '3. Cek Layanan', desc: '8 indikator IKL-PAUD HI' },
-      { menu: 'M06', shortTitle: '4. Validasi', desc: 'Kelengkapan & pengesahan' },
-      { menu: 'M07', shortTitle: '5. Prioritas Bina', desc: 'Antrean P0–P4 & SLA' },
-      { menu: 'M08', shortTitle: '6. Resep Mutu', desc: 'Rekomendasi tindakan' },
+      { menu: 'M03', shortTitle: '1. Data Satuan', desc: 'Profil & data satuan pendidikan' },
+      { menu: 'M04', shortTitle: '2. Cek Mutu', desc: '16 indikator mutu & risiko' },
+      { menu: 'M05', shortTitle: '3. Cek Layanan', desc: '8 indikator kelengkapan layanan' },
+      { menu: 'M06', shortTitle: '4. Pengesahan', desc: 'Kelengkapan & pengesahan hasil' },
+      { menu: 'M07', shortTitle: '5. Antrean Pembinaan', desc: 'Urutan prioritas & tenggat waktu' },
     ],
   },
   KEPALA_SELF_CHECK: {
-    title: 'Alur Swa-Penilaian Satuan PAUD (2 Tahap)',
-    badge: 'Swa-Penilaian',
+    title: 'Alur Penilaian Mandiri Satuan Pendidikan (2 Tahap)',
+    badge: 'Penilaian Mandiri',
     steps: [
-      { menu: 'M04', shortTitle: '1. Cek Mutu (QPI)', desc: 'Isi 16 indikator & risiko' },
-      { menu: 'M05', shortTitle: '2. Cek Layanan (IKL)', desc: 'Isi 8 layanan PAUD HI' },
+      { menu: 'M04', shortTitle: '1. Cek Mutu', desc: 'Isi 16 indikator mutu & risiko' },
+      { menu: 'M05', shortTitle: '2. Cek Layanan', desc: 'Isi 8 layanan dasar anak' },
     ],
   },
   KEPALA_AKSI: {
-    title: 'Tindak Lanjut Aksi 30 Hari & Paspor',
-    badge: 'Aksi 30 Hari',
+    title: 'Tindak Lanjut Rencana 30 Hari & Rapor Mutu',
+    badge: 'Rencana 30 Hari',
     steps: [
       { menu: 'M09', shortTitle: '1. Rencana & Bukti Aksi', desc: 'Unggah progres 30 hari' },
-      { menu: 'M11', shortTitle: '2. Paspor Mutu', desc: 'Lihat & cetak ringkasan' },
+      { menu: 'M11', shortTitle: '2. Rapor Mutu', desc: 'Lihat & cetak ringkasan' },
     ],
   },
 };
@@ -91,7 +90,7 @@ export const GuidedFlowHeader: React.FC<GuidedFlowHeaderProps> = ({
           className="inline-flex items-center gap-1 rounded-full bg-[#F7F8FC] px-3 py-1 text-[11px] font-bold text-[#6B7280] transition-colors hover:bg-[#EDE9FE] hover:text-[#111827]"
         >
           <X className="h-3.5 w-3.5" />
-          Pilihan Aktivitas
+          Tutup Panduan
         </button>
       </div>
 
@@ -172,7 +171,7 @@ export const GuidedFlowFooter: React.FC<GuidedFlowFooterProps> = ({
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E7EB] bg-[#F7F8FC] px-4 py-2 text-xs font-bold text-[#6B7280] hover:text-[#111827]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Kembali ke Pilihan Aktivitas
+            Kembali ke Beranda
           </button>
         )}
       </div>
@@ -203,7 +202,7 @@ export const GuidedFlowFooter: React.FC<GuidedFlowFooterProps> = ({
             className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-5 py-2.5 text-xs font-extrabold text-white shadow-soft hover:bg-[#166534]"
           >
             <Check className="h-4 w-4" />
-            Selesai &amp; Buka Peta Mutu (Dashboard)
+            Selesai &amp; Kembali ke Beranda
           </motion.button>
         )}
       </div>

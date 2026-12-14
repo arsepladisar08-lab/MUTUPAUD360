@@ -106,7 +106,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
         prefix="Direktori"
         highlight="data TK"
         highlightClass="bg-[#F3BCEB]"
-        subtitle="Kelola profil satuan PAUD binaan dengan cakupan RBAC sesuai peran aktif."
+        subtitle="Kelola profil satuan pendidikan binaan dengan cakupan RBAC sesuai peran aktif."
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
@@ -116,7 +116,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari nama TK, NPSN, atau kecamatan..."
+            placeholder="Cari nama sekolah/satuan, NPSN, atau kecamatan..."
             className="w-full rounded-full border border-[#E5E7EB] bg-[#F7F8FC] py-2.5 pl-10 pr-4 text-xs font-medium text-[#111827] transition-all focus:border-[#111827] focus:bg-white focus:outline-none"
           />
         </div>
@@ -131,7 +131,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-full bg-[#111827] px-4 py-2 text-xs font-bold text-white hover:bg-[#1F2937]"
             >
               <Plus className="h-3.5 w-3.5" />
-              Tambah Satuan PAUD
+              Tambah Satuan Pendidikan
             </motion.button>
           )}
         </div>
@@ -153,7 +153,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                   <div>
                     <h3 className="text-sm font-extrabold text-[#111827]">{s.school_name}</h3>
                     <p className="font-mono text-xs text-[#6B7280]">
-                      {s.school_id} • NPSN {s.npsn}
+                      NPSN {s.npsn}
                     </p>
                     <p className="mt-1 text-xs text-[#374151]">
                       Kec. {s.district_name}, Kel. {s.kelurahan} • {s.status_lembaga}
@@ -188,7 +188,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               </div>
 
               <p className="mt-3 text-xs text-[#6B7280]">
-                Kepala Satuan PAUD: <strong className="text-[#111827]">{s.principal_name}</strong> • {s.phone}
+                Kepala Satuan / Sekolah: <strong className="text-[#111827]">{s.principal_name}</strong> • {s.phone}
               </p>
             </motion.div>
           </StaggerItem>
@@ -213,12 +213,12 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
                 <div>
                   <h2 className="text-base font-extrabold text-[#111827]">
-                    {creating ? 'Tambah Satuan PAUD Baru' : `Ubah Profil — ${editing?.school_id}`}
+                    {creating ? 'Tambah Satuan Pendidikan Baru' : `Ubah Profil — ${editing?.name}`}
                   </h2>
                   <p className="text-xs text-[#6B7280]">
                     {session.role === 'KEPALA_TK'
-                      ? 'Kepala Satuan PAUD hanya dapat memperbarui profil terbatas sekolah sendiri.'
-                      : 'Pengelolaan master profil satuan PAUD.'}
+                      ? 'Kepala Satuan / Sekolah hanya dapat memperbarui profil terbatas sekolah sendiri.'
+                      : 'Pengelolaan master profil satuan pendidikan.'}
                   </p>
                 </div>
                 <button
@@ -237,7 +237,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                 {creating && (
                   <>
                     <div>
-                      <label className="block text-xs font-semibold text-[#374151]">Nama Satuan PAUD</label>
+                      <label className="block text-xs font-semibold text-[#374151]">Nama Satuan / Sekolah</label>
                       <input
                         type="text"
                         required
@@ -247,7 +247,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#374151]">Jenis Satuan PAUD</label>
+                      <label className="block text-xs font-semibold text-[#374151]">Jenis Satuan / Sekolah</label>
                       <select
                         value={formState.status_lembaga}
                         onChange={(e) => setFormState({ ...formState, status_lembaga: e.target.value as 'Negeri' | 'Swasta' })}
@@ -283,7 +283,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#374151]">Nama Kepala Satuan PAUD</label>
+                  <label className="block text-xs font-semibold text-[#374151]">Nama Kepala Satuan / Sekolah</label>
                   <input
                     type="text"
                     required

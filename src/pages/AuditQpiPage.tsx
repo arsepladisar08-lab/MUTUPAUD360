@@ -53,20 +53,20 @@ const SCORE_OPTIONS: { value: ScoreValue; label: string; word: string }[] = [
   { value: 1, label: '1', word: 'Ringan' },
   { value: 2, label: '2', word: 'Sedang' },
   { value: 3, label: '3', word: 'Berat' },
-  { value: null, label: 'BV', word: 'Belum dicek' },
+  { value: null, label: '—', word: 'Belum dicek' },
 ];
 
 const RISK_ITEMS = [
   {
     code: 'E01',
     title: 'Risiko Keselamatan Fisik & Lingkungan',
-    desc: 'Skor 3 memicu Eskalasi P0 segera tanpa menunggu audit lengkap.',
+    desc: 'Skor 3 memicu penanganan darurat segera tanpa menunggu pemeriksaan lengkap.',
     critical: true,
   },
   {
     code: 'E02',
     title: 'Risiko Perlindungan & Keamanan Anak',
-    desc: 'Skor 3 memicu Eskalasi P0 segera (tanpa PII anak).',
+    desc: 'Skor 3 memicu penanganan darurat segera (tanpa data pribadi anak).',
     critical: true,
   },
   {
@@ -214,7 +214,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
   const originLabel =
     (current.audit_origin ?? (current.created_by_role === 'KEPALA_TK' ? 'SELF_ASSESSMENT' : 'SUPERVISOR_AUDIT')) ===
     'SELF_ASSESSMENT'
-      ? 'Penilaian Mandiri Kepala Satuan PAUD'
+      ? 'Penilaian Mandiri Kepala Satuan / Sekolah'
       : 'Pemeriksaan Resmi Pengawas';
 
   const filledTotal = QPI_INDICATORS.filter((ind) => localScores[ind.code] !== undefined).length;
@@ -263,7 +263,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
               Arah Skor Cek Mutu (IKM): 0 = Baik / Tanpa Kesenjangan → 3 = Kesenjangan Berat
             </p>
             <p className="text-[11px] text-[#374151]">
-              Semakin tinggi skor QPI, semakin besar kesenjangan mutu (berlawanan dengan arah skor Cek Layanan IKL).
+              Semakin tinggi tingkat masalah mutu, semakin besar kebutuhan pendampingan (berlawanan dengan arah skor kelengkapan layanan).
             </p>
           </div>
         </div>
@@ -289,7 +289,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-[#E5E7EB] bg-white p-5 shadow-soft">
         <div className="space-y-1.5">
           <label htmlFor="qpi-audit-select" className="block text-[11px] font-bold uppercase text-[#6B7280]">
-            Pilih Satuan PAUD
+            Pilih Satuan Pendidikan
           </label>
           <select
             id="qpi-audit-select"
@@ -302,7 +302,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           >
             {audits.map((a) => (
               <option key={a.audit_id} value={a.audit_id}>
-                {a.school_name} ({a.audit_id})
+                {a.school_name}
               </option>
             ))}
           </select>
@@ -363,7 +363,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
       </div>
 
       <StaggerContainer key={activeDim} className="space-y-3">
-        {dimIndicators.map((ind) => {
+        {dimIndicators.map((ind, idx) => {
           const val = localScores[ind.code];
           const isUnfilled = val === undefined;
           const activeRubric =
@@ -386,7 +386,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-extrabold text-[#111827]">{ind.title}</h3>
                       <span className="rounded-full bg-[#D8D0FF] px-2.5 py-0.5 font-mono text-xs font-bold text-[#111827]">
-                        {ind.code}
+                        Indikator {idx + 1}
                       </span>
                       {isUnfilled && (
                         <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">
@@ -397,7 +397,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                     <p className="mt-1 text-sm text-[#4B5563]">{ind.description}</p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Skor ${ind.code}`}>
+                  <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label={`Skor $Indikator {idx + 1}`}>
                     {SCORE_OPTIONS.map((opt) => {
                       const selected = val === opt.value;
                       return (
@@ -478,7 +478,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         </div>
 
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {RISK_ITEMS.map((item) => {
+          {RISK_ITEMS.map((item, rIdx) => {
             const val = localRiskScores[item.code] ?? null;
             return (
               <div
@@ -495,7 +495,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
                       item.critical ? 'bg-[#FEE2E2] text-[#991B1B]' : 'bg-[#EDE9FE] text-[#111827]'
                     }`}
                   >
-                    {item.code}
+                    Risiko {rIdx + 1}
                   </span>
                   <div className="flex items-center gap-1">
                     {SCORE_OPTIONS.map((opt) => {

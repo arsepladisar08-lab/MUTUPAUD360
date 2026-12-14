@@ -233,7 +233,7 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
                       >
                         <span className="font-medium text-[#111827]">
                           {item.title}{' '}
-                          <span className="font-mono text-xs text-[#6B7280]">({item.code})</span>
+                          
                         </span>
                         <span
                           className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold ${

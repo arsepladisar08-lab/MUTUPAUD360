@@ -13,13 +13,13 @@ import type {
 export const ACTIVE_CYCLE_LABEL = 'Siklus Triwulan IV 2026';
 
 /**
- * Satu nama baku per halaman sesuai EYD & KBBI, umum untuk seluruh jenjang PAUD, KB, dan TK.
+ * Satu nama baku per halaman sesuai EYD & KBBI, universal untuk seluruh satuan pendidikan.
  */
 export const PAGE_LABELS: Record<MenuId, string> = {
   M00: 'Beranda',
   M01: 'Masuk',
   M02: 'Beranda',
-  M03: 'Data Satuan PAUD',
+  M03: 'Data Satuan Pendidikan',
   M04: 'Cek Mutu',
   M05: 'Cek Layanan',
   M06: 'Pengesahan',
@@ -33,46 +33,81 @@ export const PAGE_LABELS: Record<MenuId, string> = {
 };
 
 /**
- * Nama peran baku mencakup semua jenjang (PAUD, KB, TK).
+ * Pemetaan URL ramah pengguna agar tidak ada kode internal (M00-M13) tampil di bilah alamat.
+ */
+export const MENU_TO_SLUG: Record<MenuId, string> = {
+  M00: 'beranda',
+  M01: 'masuk',
+  M02: 'beranda',
+  M03: 'data-satuan',
+  M04: 'cek-mutu',
+  M05: 'cek-layanan',
+  M06: 'pengesahan',
+  M07: 'antrean-pembinaan',
+  M08: 'rencana-30-hari',
+  M09: 'rencana-30-hari',
+  M10: 'cek-hasil',
+  M11: 'rapor-mutu',
+  M12: 'laporan',
+  M13: 'pengaturan',
+};
+
+export const SLUG_TO_MENU: Record<string, MenuId> = {
+  beranda: 'M00',
+  masuk: 'M01',
+  'data-satuan': 'M03',
+  'cek-mutu': 'M04',
+  'cek-layanan': 'M05',
+  pengesahan: 'M06',
+  'antrean-pembinaan': 'M07',
+  'rencana-30-hari': 'M09',
+  'cek-hasil': 'M10',
+  'rapor-mutu': 'M11',
+  laporan: 'M12',
+  pengaturan: 'M13',
+};
+
+/**
+ * Nama peran baku universal (tidak terikat satu jenjang tertentu).
  */
 export const ROLE_LABELS: Record<RoleCode, string> = {
-  ADMIN_DISPENDIK: 'Admin Dinas Pendidikan',
+  ADMIN_DISPENDIK: 'Admin Dinas',
   KOORDINATOR: 'Koordinator Pengawas',
-  PENGAWAS: 'Pengawas PAUD',
-  KEPALA_TK: 'Kepala Satuan PAUD',
+  PENGAWAS: 'Pengawas',
+  KEPALA_TK: 'Kepala Satuan / Sekolah',
   PIMPINAN: 'Pimpinan Dinas',
 };
 
 /**
- * Sapaan & arahan kerja khusus per peran di Beranda (tidak diseragamkan untuk semua peran).
+ * Sapaan & arahan kerja khusus per peran di Beranda.
  */
 export const ROLE_GREETINGS: Record<
   RoleCode,
   { headline: string; subtitle: string; emptyHint: string }
 > = {
   KEPALA_TK: {
-    headline: 'Mari lengkapi data dan perbaikan lembaga Anda.',
-    subtitle: 'Pantau kondisi satuan PAUD Anda, isi penilaian, dan catat kemajuan rencana 30 hari.',
-    emptyHint: 'Belum ada aktivitas pada siklus ini. Mulai dengan melengkapi profil atau mengisi Cek Mutu lembaga Anda.',
+    headline: 'Wujudkan pendidikan ramah, bermutu, dan berakhlak.',
+    subtitle: 'Lengkapi profil satuan pendidikan, isi penilaian mutu, dan pantau rencana perbaikan 30 hari.',
+    emptyHint: 'Belum ada aktivitas pada siklus ini. Mulai dengan melengkapi profil atau mengisi Cek Mutu satuan Anda.',
   },
   PENGAWAS: {
-    headline: 'Periksa kondisi satuan PAUD binaan Anda hari ini.',
+    headline: 'Dampingi satuan pendidikan binaan secara tepat sasaran.',
     subtitle: 'Tinjau penilaian yang masuk, sahkan hasil pemeriksaan, dan pantau perbaikan 30 hari.',
-    emptyHint: 'Belum ada pemeriksaan pada siklus ini. Pilih satuan PAUD binaan untuk memulai penilaian atau pengesahan.',
+    emptyHint: 'Belum ada pemeriksaan pada siklus ini. Pilih satuan pendidikan binaan untuk memulai penilaian atau pengesahan.',
   },
   KOORDINATOR: {
-    headline: 'Pantau antrean pembinaan dan pemerataan wilayah.',
-    subtitle: 'Pastikan satuan PAUD yang paling mendesak dibina tepat waktu di seluruh kecamatan.',
-    emptyHint: 'Belum ada data antrean pembinaan. Buka Antrean Pembinaan untuk meninjau daftar satuan PAUD.',
+    headline: 'Jaga pemerataan pembinaan mutu di seluruh wilayah.',
+    subtitle: 'Pastikan satuan pendidikan yang paling mendesak mendapat pendampingan tepat waktu.',
+    emptyHint: 'Belum ada data antrean pembinaan. Buka Antrean Pembinaan untuk meninjau daftar satuan pendidikan.',
   },
   ADMIN_DISPENDIK: {
-    headline: 'Kelola data satuan PAUD, pendaftaran akun, dan siklus aktif.',
-    subtitle: 'Pastikan daftar lembaga PAUD/KB/TK terbarui dan tinjau permintaan akun pengguna baru.',
-    emptyHint: 'Belum ada aktivitas pengelolaan. Mulai dengan memeriksa Data Satuan PAUD atau Pengaturan.',
+    headline: 'Kelola data satuan pendidikan, akun, dan siklus aktif.',
+    subtitle: 'Pastikan daftar sekolah/satuan terbarui dan tinjau permintaan pendaftaran pengguna baru.',
+    emptyHint: 'Belum ada aktivitas pengelolaan. Mulai dengan memeriksa Data Satuan Pendidikan atau Pengaturan.',
   },
   PIMPINAN: {
-    headline: 'Ringkasan kondisi mutu PAUD tingkat wilayah.',
-    subtitle: 'Tinjau capaian mutu antarwilayah serta unduh laporan resmi untuk pengambilan keputusan.',
+    headline: 'Pantau ringkasan capaian mutu pendidikan tingkat wilayah.',
+    subtitle: 'Tinjau pemerataan mutu antarwilayah serta unduh laporan resmi untuk pengambilan keputusan.',
     emptyHint: 'Ringkasan mutu wilayah siap dilihat melalui Rapor Mutu atau Laporan & Unduhan.',
   },
 };
@@ -150,7 +185,7 @@ export function formatAuditStatus(status: AuditStatus): string {
 }
 
 /**
- * Status pekerjaan perbaikan 30 hari (urusan satuan PAUD).
+ * Status pekerjaan perbaikan 30 hari.
  */
 export function formatExecutionStatus(status: ExecutionStatus): string {
   switch (status) {

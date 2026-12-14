@@ -10,13 +10,12 @@ import {
 import { PageTransition } from './components/MotionPrimitives';
 import { SonnerToast } from './components/SonnerToast';
 import { StepUpPinModal } from './components/StepUpPinModal';
-import { createDemoSessionForRole } from './data/srsMasterData';
+import { MENU_TO_SLUG, SLUG_TO_MENU } from './lib/plainLanguage';
 import { isMenuAllowedForRole } from './lib/roleAccess';
 import {
   callGasApi,
   getStoredSession,
   IS_DEMO_MODE,
-  setStoredSession,
   uploadPrivateEvidence,
 } from './lib/gasClient';
 import {
@@ -81,21 +80,16 @@ interface PendingPinAction {
 }
 
 export const App: React.FC = () => {
-  const [session, setSession] = useState<UserSession | null>(() => {
-    const existing = getStoredSession();
-    if (existing) return existing;
-    if (IS_DEMO_MODE) {
-      const initial = createDemoSessionForRole('PENGAWAS');
-      setStoredSession(initial);
-      return initial;
-    }
-    return null;
-  });
+  // Tampilan pertama yang dimuat selalu Halaman Login bila belum ada sesi aktif
+  const [session, setSession] = useState<UserSession | null>(() => getStoredSession());
 
   const [activeMenu, setActiveMenu] = useState<MenuId>(() => {
     if (typeof window !== 'undefined') {
-      const m = new URLSearchParams(window.location.search).get('menu');
-      if (m && /^M(0[0-9]|1[0-3])$/.test(m)) return m as MenuId;
+      const params = new URLSearchParams(window.location.search);
+      const slug = params.get('halaman');
+      if (slug && SLUG_TO_MENU[slug]) return SLUG_TO_MENU[slug];
+      const legacy = params.get('menu');
+      if (legacy && /^M(0[0-9]|1[0-3])$/.test(legacy)) return legacy as MenuId;
     }
     return 'M00';
   });
@@ -194,6 +188,7 @@ export const App: React.FC = () => {
       setSession(res.data.session);
       setGuidedFlow(null);
       setActiveMenu('M00');
+      syncUrlForMenu('M00', true);
       pushToast('success', 'Berhasil Masuk', `Sesi aktif sebagai ${res.data.session.full_name}`);
     } else {
       pushToast('error', 'Gagal Masuk', res.error?.message);
@@ -219,10 +214,22 @@ export const App: React.FC = () => {
     setSession(null);
     setGuidedFlow(null);
     setActiveMenu('M01');
+    if (typeof window !== 'undefined') window.history.replaceState({}, '', window.location.pathname);
   };
 
+  const syncUrlForMenu = useCallback((menu: MenuId, replace = false) => {
+    if (typeof window === 'undefined') return;
+    const slug = MENU_TO_SLUG[menu] || 'beranda';
+    const nextUrl = `${window.location.pathname}?halaman=${slug}`;
+    if (replace) {
+      window.history.replaceState({ menu }, '', nextUrl);
+    } else if (window.location.search !== `?halaman=${slug}`) {
+      window.history.pushState({ menu }, '', nextUrl);
+    }
+  }, []);
+
   const safeNavigate = useCallback(
-    (menu: MenuId) => {
+    (menu: MenuId, options?: { skipHistory?: boolean; replaceHistory?: boolean }) => {
       if (!session) return;
       const normalized: MenuId = menu === 'M02' ? 'M00' : menu === 'M08' ? 'M09' : menu;
       if (!isMenuAllowedForRole(session.role, normalized)) {
@@ -230,9 +237,66 @@ export const App: React.FC = () => {
         return;
       }
       setActiveMenu(normalized);
+      if (!options?.skipHistory) {
+        syncUrlForMenu(normalized, Boolean(options?.replaceHistory));
+      }
     },
-    [session, pushToast]
+    [session, pushToast, syncUrlForMenu]
   );
+
+  const handleGoBack = useCallback(() => {
+    if (typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back();
+    } else {
+      safeNavigate('M00', { replaceHistory: true });
+    }
+  }, [safeNavigate]);
+
+  // Sinkronisasi tombol Back/Forward browser & gesture kembali di ponsel
+  useEffect(() => {
+    if (!session || typeof window === 'undefined') return;
+    syncUrlForMenu(activeMenu, true);
+    const onPopState = (ev: PopStateEvent) => {
+      const stateMenu = ev.state?.menu as MenuId | undefined;
+      const slug = new URLSearchParams(window.location.search).get('halaman');
+      const target: MenuId = stateMenu || (slug && SLUG_TO_MENU[slug]) || 'M00';
+      const normalized: MenuId = target === 'M02' ? 'M00' : target === 'M08' ? 'M09' : target;
+      if (isMenuAllowedForRole(session.role, normalized)) {
+        setActiveMenu(normalized);
+      } else {
+        setActiveMenu('M00');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [session, syncUrlForMenu]);
+
+  // Pintasan keyboard aman (nonaktif otomatis saat sedang mengetik di kolom input)
+  useEffect(() => {
+    if (!session || typeof window === 'undefined') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape' && pendingPin) {
+        setPendingPin(null);
+        return;
+      }
+      if (isTyping) return;
+
+      if (e.altKey && (e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        safeNavigate('M00');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [session, pendingPin, safeNavigate]);
 
   const handleStartGuidedFlow = useCallback(
     (flowId: GuidedFlowId) => {
@@ -284,6 +348,7 @@ export const App: React.FC = () => {
                 : 'Semua antrean pembinaan berada dalam batas waktu.'
             }
             onSelectMenu={safeNavigate}
+      onGoBack={handleGoBack}
             onLogout={handleLogout}
           >
             <Suspense fallback={<div className="rounded-[26px] bg-white p-8 text-center text-xs text-[#6B7280] shadow-soft">Memuat modul...</div>}>

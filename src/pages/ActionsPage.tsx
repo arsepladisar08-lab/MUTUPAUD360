@@ -130,7 +130,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
           prefix="Rencana"
           highlight="perbaikan 30 hari"
           highlightClass="bg-[#BBF7D0]"
-          subtitle="Lihat saran perbaikan untuk satuan PAUD, catat kemajuan pelaksanaan, dan lampirkan bukti sebelum diperiksa pengawas."
+          subtitle="Lihat saran perbaikan untuk satuan pendidikan, catat kemajuan pelaksanaan, dan lampirkan bukti sebelum diperiksa pengawas."
           rightSlot={
             <motion.button
               type="button"
@@ -148,7 +148,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
       {/* Formal PDF Print Container */}
       <div className="print-only">
         <PrintFormalHeader
-          documentTitle="Rencana Perbaikan 30 Hari Satuan PAUD"
+          documentTitle="Rencana Perbaikan 30 Hari Satuan Pendidikan"
           documentSubtitle="Daftar kegiatan perbaikan prioritas beserta saran langkah tindak lanjut."
           documentCode="REN-30H-2026"
         />
@@ -228,7 +228,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
               >
                 <p className="text-sm font-extrabold">{a.title}</p>
                 <p className={`mt-1 text-xs ${active ? 'text-[#BBF7D0]' : 'text-[#4B5563]'}`}>
-                  Status satuan PAUD: <strong>{formatExecutionStatus(a.execution_status)}</strong>
+                  Status satuan pendidikan: <strong>{formatExecutionStatus(a.execution_status)}</strong>
                 </p>
                 <div className="mt-2">
                   <VerificationBadge status={a.verification_status} />
@@ -259,7 +259,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
 
               <div className="no-print">
                 <p className="mb-2 text-sm font-extrabold text-[#111827]">
-                  Status Pekerjaan Satuan PAUD
+                  Status Pekerjaan Satuan Pendidikan
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {EXECUTION_STATUSES.map((st) => {

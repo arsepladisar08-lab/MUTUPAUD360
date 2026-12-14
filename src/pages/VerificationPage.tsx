@@ -103,7 +103,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
         prefix="Cek hasil"
         highlight="tindak lanjut"
         highlightClass="bg-[#FDE68A]"
-        subtitle="Periksa bukti pelaksanaan rencana 30 hari dari satuan PAUD, lalu tetapkan hasil pemeriksaan dan skor capaiannya."
+        subtitle="Periksa bukti pelaksanaan rencana 30 hari dari satuan pendidikan, lalu tetapkan hasil pemeriksaan dan skor capaiannya."
       />
 
       <StaggerContainer className="grid gap-4 sm:grid-cols-3">
@@ -180,7 +180,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
               <div className="border-b border-[#E5E7EB] pb-4">
                 <h3 className="text-lg font-extrabold text-[#111827]">{selected.title}</h3>
                 <p className="mt-1 text-sm text-[#4B5563]">
-                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pekerjaan satuan PAUD:{' '}
+                  Pelaksana: <strong>{selected.executor_name}</strong> • Status pekerjaan satuan pendidikan:{' '}
                   <strong>{formatExecutionStatus(selected.execution_status)}</strong>
                 </p>
                 {selected.evidence_note && (
@@ -195,7 +195,7 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                   <Info className="mt-0.5 h-4 w-4 shrink-0" />
                   <p>
                     Rencana ini Anda laksanakan sendiri, sehingga status{' '}
-                    <strong>Terbukti efektif &amp; ditutup (V4)</strong> dinonaktifkan dan perlu
+                    <strong>Terbukti berhasil &amp; selesai</strong> dinonaktifkan dan perlu
                     diperiksa oleh pengawas lain.
                   </p>
                 </div>

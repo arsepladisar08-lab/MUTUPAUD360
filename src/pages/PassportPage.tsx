@@ -47,7 +47,7 @@ export const PassportPage: React.FC<PassportPageProps> = ({
   if (!school) {
     return (
       <div className="rounded-[26px] border border-[#E5E7EB] bg-white p-8 text-center text-sm text-[#4B5563]">
-        Data satuan PAUD belum tersedia.
+        Data satuan pendidikan belum tersedia.
       </div>
     );
   }
@@ -57,9 +57,9 @@ export const PassportPage: React.FC<PassportPageProps> = ({
       <div className="no-print">
         <PageHeroHeading
           prefix="Rapor"
-          highlight="mutu satuan PAUD"
+          highlight="mutu satuan pendidikan"
           highlightClass="bg-[#D8D0FF]"
-          subtitle="Ringkasan profil mutu dan riwayat pendampingan per satuan PAUD (PAUD, KB, dan TK) siap cetak dalam format PDF formal."
+          subtitle="Ringkasan profil mutu dan riwayat pendampingan per satuan pendidikan (PAUD, KB, dan TK) siap cetak dalam format PDF formal."
         />
       </div>
 
@@ -108,7 +108,7 @@ export const PassportPage: React.FC<PassportPageProps> = ({
               <h2 className="mt-2 text-xl font-extrabold text-[#111827]">{school.school_name}</h2>
               <p className="mt-0.5 text-sm text-[#4B5563]">
                 NPSN {school.npsn} • Kec. {school.district_name}, Kel. {school.kelurahan} • Kepala
-                Satuan PAUD: {school.principal_name}
+                Satuan Pendidikan: {school.principal_name}
               </p>
             </div>
           </div>
@@ -182,15 +182,15 @@ export const PassportPage: React.FC<PassportPageProps> = ({
 
         <footer className="no-print mt-6 border-t border-[#E5E7EB] pt-4 text-xs text-[#4B5563]">
           <p>
-            Dokumen ini merupakan ringkasan pendampingan mutu internal satuan PAUD dan bukan
+            Dokumen ini merupakan ringkasan pendampingan mutu internal satuan pendidikan dan bukan
             sertifikat akreditasi resmi.
           </p>
         </footer>
 
         <PrintFormalFooter
-          leftRole="Kepala Satuan PAUD"
+          leftRole="Kepala Satuan / Sekolah"
           leftName={school.principal_name}
-          rightRole="Pengawas PAUD Pembina"
+          rightRole="Pengawas Pembina"
         />
       </article>
     </div>

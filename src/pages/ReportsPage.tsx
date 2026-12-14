@@ -32,7 +32,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 }) => {
   const downloadExcelCsv = async () => {
     const header = [
-      'Nama Satuan PAUD',
+      'Nama Satuan / Sekolah',
       'Status Penilaian',
       'Nilai Masalah Mutu',
       'Kategori Mutu',
@@ -85,7 +85,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
           prefix="Laporan &"
           highlight="unduhan resmi"
           highlightClass="bg-[#FCE7F3]"
-          subtitle="Unduh rekapitulasi mutu satuan PAUD (PAUD, KB, dan TK) dalam format Excel atau cetak dokumen resmi PDF."
+          subtitle="Unduh rekapitulasi mutu satuan pendidikan (PAUD, KB, dan TK) dalam format Excel atau cetak dokumen resmi PDF."
         />
       </div>
 
@@ -143,7 +143,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       {/* Printable Formal Report Section */}
       <article className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft sm:p-8">
         <PrintFormalHeader
-          documentTitle="Laporan Rekapitulasi Mutu & Pembinaan Satuan PAUD"
+          documentTitle="Laporan Rekapitulasi Mutu & Pembinaan Satuan Pendidikan"
           documentSubtitle={`Ringkasan kondisi mutu pendidikan dan kelengkapan layanan anak seluruh jenjang (PAUD, KB, dan TK) — ${ACTIVE_CYCLE_LABEL}.`}
           documentCode="LAP-MP360-2026"
           scopeLabel={`Dicetak oleh: ${session.full_name} (${ROLE_LABELS[session.role]})`}
@@ -151,7 +151,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
         <div className="no-print mb-4 border-b border-[#E5E7EB] pb-3">
           <h2 className="text-lg font-extrabold text-[#111827]">
-            Pratinjau Rekapitulasi Satuan PAUD ({ACTIVE_CYCLE_LABEL})
+            Pratinjau Rekapitulasi Satuan Pendidikan ({ACTIVE_CYCLE_LABEL})
           </h2>
           <p className="text-sm text-[#4B5563]">
             Tabel di bawah ini otomatis diformat dengan kop resmi MUTU PAUD 360+ saat dicetak ke PDF.
@@ -163,7 +163,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
             <thead className="bg-[#F7F8FC] text-xs uppercase text-[#374151]">
               <tr>
                 <th className="px-4 py-3">No.</th>
-                <th className="px-4 py-3">Nama Satuan PAUD</th>
+                <th className="px-4 py-3">Nama Satuan / Sekolah</th>
                 <th className="px-4 py-3">Kondisi Mutu</th>
                 <th className="px-4 py-3">Layanan Anak</th>
                 <th className="px-4 py-3">Status Penilaian</th>

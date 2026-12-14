@@ -35,7 +35,7 @@ const IKL_SCORE_CHOICES: { value: ScoreValue; shortLabel: string; numLabel: stri
   { value: 1, numLabel: '1', shortLabel: 'Baru mulai' },
   { value: 2, numLabel: '2', shortLabel: 'Sebagian' },
   { value: 3, numLabel: '3', shortLabel: 'Konsisten' },
-  { value: null, numLabel: 'BV', shortLabel: 'Belum dicek' },
+  { value: null, numLabel: '—', shortLabel: 'Belum dicek' },
 ];
 
 const IKL_DRAFT_PREFIX = 'mutu360_draft_ikl_';
@@ -156,7 +156,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         prefix="Cek"
         highlight="layanan esensial"
         highlightClass="bg-[#BBF7D0]"
-        subtitle="Nilai 8 layanan kesehatan, gizi, pengasuhan, dan perlindungan anak di satuan PAUD (tanpa data pribadi anak)."
+        subtitle="Nilai 8 layanan kesehatan, gizi, pengasuhan, dan perlindungan anak di satuan pendidikan (tanpa data pribadi anak)."
       />
 
       {/* Score Direction Banner */}
@@ -207,7 +207,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
             htmlFor="ikl-audit-select"
             className="block text-xs font-bold uppercase text-[#4B5563]"
           >
-            Satuan PAUD yang Dinilai ({filledCount} dari {IKL_INDICATORS.length} indikator terisi)
+            Satuan Pendidikan yang Dinilai ({filledCount} dari {IKL_INDICATORS.length} indikator terisi)
           </label>
           <select
             id="ikl-audit-select"
@@ -240,9 +240,9 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         </div>
       </div>
 
-      {/* 8 IKL Indicators with full rubric display */}
+      {/* 8 Kelengkapan Layanan Indicators with full rubric display */}
       <div className="space-y-3">
-        {IKL_INDICATORS.map((ind) => {
+        {IKL_INDICATORS.map((ind, idx) => {
           const val = hScores[ind.code];
           const isUnfilled = val === undefined;
           const activeRubricText =
@@ -268,7 +268,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <h4 className="text-base font-extrabold text-[#111827]">{ind.title}</h4>
                     <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 font-mono text-xs font-bold text-[#15803D]">
-                      {ind.code}
+                      Layanan {idx + 1}
                     </span>
                     {isUnfilled && (
                       <span className="rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">

@@ -46,7 +46,7 @@ const ONBOARDING_SLIDES = [
   {
     badge: 'Langkah 1 • Penilaian Menyeluruh',
     titlePrefix: 'Pantau mutu',
-    titleHighlight: 'Satuan PAUD',
+    titleHighlight: 'Satuan Pendidikan',
     titleSuffix: 'berbasis bukti nyata',
     description:
       'Catat kondisi mutu pembelajaran serta kelengkapan layanan kesehatan, gizi, dan pengasuhan untuk jenjang PAUD, KB, maupun TK dalam satu tempat.',
@@ -60,7 +60,7 @@ const ONBOARDING_SLIDES = [
     titleHighlight: 'urutan pembinaan',
     titleSuffix: 'secara adil',
     description:
-      'Susun urutan satuan PAUD dari yang paling membutuhkan pendampingan beserta batas waktu pembinaan dan rencana perbaikan 30 hari.',
+      'Susun urutan satuan pendidikan dari yang paling membutuhkan pendampingan beserta batas waktu pembinaan dan rencana perbaikan 30 hari.',
     highlightBg: 'bg-[#F3BCEB]',
     stickerTop: 'Antrean Pembinaan Tertib',
     stickerBottom: 'Rencana Perbaikan 30 Hari',
@@ -173,7 +173,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
       return;
     }
     if (regRole === 'KEPALA_TK' && (!/^\d{8}$/.test(regNpsn.trim()) || !regSchoolName.trim())) {
-      setErrorText('Untuk Kepala Satuan PAUD, NPSN (8 angka) dan nama satuan PAUD wajib diisi.');
+      setErrorText('Untuk Kepala Satuan / Sekolah, NPSN (8 angka) dan nama satuan pendidikan wajib diisi.');
       return;
     }
     if (regRole !== 'KEPALA_TK' && !/^\d{8,18}$/.test(regNip.trim())) {
@@ -281,15 +281,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -12 }}
                 transition={{ duration: 0.32, ease: EASE_PREMIUM }}
-                className="relative w-full overflow-hidden rounded-[36px] border border-white/80 shadow-floating"
+                className="relative w-full overflow-hidden rounded-[32px] border border-[#DCE8F8] bg-[#F8FBFF] shadow-floating"
               >
                 {/* Gambar menyatu langsung di dalam Bento Banner */}
                 <img
-                  src="/login-hero.jpg"
-                  alt="Suasana pembelajaran dan pendampingan mutu satuan PAUD"
-                  className="absolute inset-0 h-full w-full object-cover"
+                  src="/hero-vision-muslim.jpg"
+                  alt="Pendampingan mutu pendidikan yang ramah, bermutu, dan berakhlak"
+                  className="h-52 w-full object-cover object-right sm:h-64 lg:absolute lg:inset-0 lg:h-full lg:w-full"
                 />
-                <div className="absolute inset-0 bg-gradient-to-r from-[#EDE9FE]/95 via-[#EDE9FE]/90 to-[#D8D0FF]/70" />
+                <div className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[46%] lg:to-transparent" />
 
                 <div className="relative z-10 grid items-center gap-6 p-6 sm:p-10 lg:grid-cols-12">
                   <div className="space-y-5 lg:col-span-8">
@@ -427,11 +427,11 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                 {/* Left Bento Banner with integrated background image */}
                 <div className="relative hidden flex-col justify-between overflow-hidden p-8 lg:col-span-5 lg:flex">
                   <img
-                    src="/login-hero.jpg"
-                    alt="Suasana pembelajaran satuan PAUD"
-                    className="absolute inset-0 h-full w-full object-cover"
+                    src="/hero-vision-muslim.jpg"
+                    alt="Pendampingan mutu pendidikan yang ramah, bermutu, dan berakhlak"
+                    className="absolute inset-0 h-full w-full object-cover object-right"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-b from-[#EDE9FE]/92 via-[#D8D0FF]/82 to-[#111827]/75" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-[#F8FBFF]/88 via-[#E0EEFF]/45 to-[#0F2544]/82" />
 
                   <div className="relative z-10 space-y-4">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-xs font-extrabold text-[#111827] shadow-soft">
@@ -742,7 +742,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                       <div className="rounded-3xl border border-[#D8D0FF] bg-[#EDE9FE]/40 p-4 space-y-4">
                         <p className="flex items-center gap-2 text-sm font-extrabold text-[#111827]">
                           <Building2 className="h-4 w-4" />
-                          Data Khusus Kepala Satuan PAUD (PAUD / KB / TK)
+                          Data Khusus Kepala Satuan / Sekolah
                         </p>
                         <div className="grid gap-4 sm:grid-cols-3">
                           <div>
@@ -776,7 +776,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
                           </div>
                           <div>
                             <label className="mb-1 block text-sm font-bold text-[#374151]">
-                              Nama Satuan PAUD
+                              Nama Satuan / Sekolah
                             </label>
                             <input
                               type="text"
@@ -898,7 +898,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin, onRegister }) => 
 
         {/* Subtle Footer */}
         <footer className="text-center text-xs text-[#6B7280]">
-          MUTU PAUD 360+ • Sistem Pendampingan Mutu Satuan PAUD, KB, dan TK
+          MUTU PAUD 360+ • Sistem Pendampingan Mutu Satuan Pendidikan
         </footer>
       </div>
     </div>

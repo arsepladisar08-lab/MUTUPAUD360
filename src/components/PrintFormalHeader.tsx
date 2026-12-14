@@ -16,7 +16,7 @@ export const PrintFormalHeader: React.FC<PrintFormalHeaderProps> = ({
   documentTitle,
   documentSubtitle,
   documentCode = 'DOK-MP360',
-  scopeLabel = 'Satuan PAUD (PAUD / KB / TK)',
+  scopeLabel = 'Satuan Pendidikan',
 }) => {
   const printedDate = new Date().toLocaleDateString('id-ID', {
     day: 'numeric',
@@ -48,7 +48,7 @@ export const PrintFormalHeader: React.FC<PrintFormalHeaderProps> = ({
           </div>
           <div>
             <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#4B5563]">
-              Sistem Pendukung Pembinaan Satuan Pendidikan Anak Usia Dini
+              Sistem Pendukung Pembinaan Mutu Satuan Pendidikan
             </p>
             <h1 className="text-xl font-extrabold tracking-tight text-[#111827]">
               MUTU PAUD 360+
@@ -84,11 +84,11 @@ interface PrintFormalFooterProps {
 }
 
 export const PrintFormalFooter: React.FC<PrintFormalFooterProps> = ({
-  leftRole = 'Kepala Satuan PAUD',
+  leftRole = 'Kepala Satuan / Sekolah',
   leftName = '( ........................................ )',
-  rightRole = 'Pengawas PAUD / Pejabat Berwenang',
+  rightRole = 'Pengawas / Pejabat Berwenang',
   rightName = '( ........................................ )',
-  disclaimer = 'Dokumen ini dicetak secara otomatis melalui sistem MUTU PAUD 360+ untuk keperluan pendampingan dan peningkatan mutu satuan PAUD.',
+  disclaimer = 'Dokumen ini dicetak secara otomatis melalui sistem MUTU PAUD 360+ untuk keperluan pendampingan dan peningkatan mutu satuan pendidikan.',
 }) => {
   return (
     <footer className="print-only mt-8 break-inside-avoid border-t border-[#9CA3AF] pt-5 text-xs text-[#111827]">

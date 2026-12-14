@@ -26,7 +26,6 @@ import {
   formatExecutionStatus,
   formatPercentId,
   ROLE_GREETINGS,
-  ROLE_LABELS,
 } from '../lib/plainLanguage';
 import type {
   ActionItemRecord,
@@ -73,7 +72,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   onNavigate,
 }) => {
   const greeting = ROLE_GREETINGS[session.role];
-  const firstName = session.full_name.split(',')[0];
 
   const hasActivity =
     session.role === 'ADMIN_DISPENDIK'
@@ -95,11 +93,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
       case 'KEPALA_TK':
         return { label: 'Mulai Cek Mutu Lembaga', onClick: () => onStartGuidedFlow('KEPALA_SELF_CHECK') };
       case 'PENGAWAS':
-        return { label: 'Mulai Pemeriksaan Satuan PAUD', onClick: () => onStartGuidedFlow('AUDIT_6_STEP') };
+        return { label: 'Mulai Pemeriksaan Satuan Pendidikan', onClick: () => onStartGuidedFlow('AUDIT_6_STEP') };
       case 'KOORDINATOR':
         return { label: 'Buka Antrean Pembinaan', onClick: () => onNavigate('M07') };
       case 'ADMIN_DISPENDIK':
-        return { label: 'Kelola Data Satuan PAUD', onClick: () => onNavigate('M03') };
+        return { label: 'Kelola Data Satuan Pendidikan', onClick: () => onNavigate('M03') };
       case 'PIMPINAN':
       default:
         return { label: 'Buka Laporan & Unduhan', onClick: () => onNavigate('M12') };
@@ -110,58 +108,57 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Unified Bento Banner with integrated background image */}
-      <section className="relative overflow-hidden rounded-[32px] border border-white/80 shadow-soft">
+      {/* Panoramic Startup-Style Hero Banner (matching reference composition) */}
+      <section className="relative overflow-hidden rounded-[28px] border border-[#DCE8F8] bg-[#F8FBFF] shadow-[0_14px_38px_-14px_rgba(15,37,68,0.14)]">
+        {/* Seamless panoramic photograph anchored right so subject shines clearly */}
         <img
-          src="/login-hero.jpg"
-          alt="Suasana satuan PAUD"
-          className="absolute inset-0 h-full w-full object-cover"
+          src="/hero-vision-muslim.jpg"
+          alt="Pendampingan mutu pendidikan yang ramah, bermutu, dan berakhlak"
+          className="h-52 w-full object-cover object-right sm:h-64 lg:absolute lg:inset-0 lg:h-full lg:w-full"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#EDE9FE]/96 via-[#EDE9FE]/88 to-[#D8D0FF]/65" />
+        {/* Luminous left-to-right airy fade on desktop (exact reference style) */}
+        <div className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[43%] lg:to-transparent" />
 
-        <div className="relative z-10 flex flex-col justify-between gap-5 p-6 sm:p-8 lg:flex-row lg:items-center">
-          <div className="max-w-2xl space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-white/95 px-3 py-1 text-xs font-extrabold text-[#111827] shadow-soft">
-                {ROLE_LABELS[session.role]}
-              </span>
-              <span className="rounded-full bg-[#FDE68A] px-3 py-1 text-xs font-bold text-[#111827]">
-                {ACTIVE_CYCLE_LABEL}
-              </span>
-            </div>
+        <div className="relative z-10 p-6 sm:p-8 lg:max-w-[56%] lg:px-10 lg:py-10">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">
+            MUTU PAUD 360+ • {ACTIVE_CYCLE_LABEL}
+          </p>
 
-            <h1 className="text-2xl font-extrabold leading-tight text-[#111827] sm:text-3xl">
-              Halo, {firstName}. {greeting.headline}
-            </h1>
-            <p className="text-sm leading-relaxed text-[#1F2937]">{greeting.subtitle}</p>
+          <h1 className="mt-2.5 text-2xl font-extrabold leading-[1.15] tracking-tight text-[#0F2544] sm:text-[32px]">
+            <span className="block">Pendidikan Bermutu &amp;</span>
+            <span className="block text-[#1D6FE2]">Masa Depan Lebih Cerah</span>
+          </h1>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={primaryBannerAction.onClick}
-                className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-extrabold text-white shadow-soft hover:bg-[#1F2937]"
+          <p className="mt-3 max-w-lg text-sm leading-relaxed text-[#334155]">
+            {greeting.subtitle}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={primaryBannerAction.onClick}
+              className="inline-flex items-center gap-2 rounded-full bg-[#FFD426] px-6 py-2.5 text-sm font-extrabold text-[#0F2544] shadow-[0_6px_18px_-4px_rgba(250,204,21,0.55)] transition-colors hover:bg-[#FACC15]"
+            >
+              <ArrowRight className="h-4 w-4" />
+              <span>{primaryBannerAction.label}</span>
+            </motion.button>
+
+            {session.role === 'PENGAWAS' && audits.length > 0 && (
+              <select
+                aria-label="Pilih satuan pendidikan binaan"
+                value={selectedAuditId}
+                onChange={(e) => onSelectAudit(e.target.value)}
+                className="rounded-full border border-[#CBD5E1] bg-white/95 px-4 py-2.5 text-sm font-bold text-[#0F2544] shadow-sm backdrop-blur-sm"
               >
-                <span>{primaryBannerAction.label}</span>
-                <ArrowRight className="h-4 w-4" />
-              </motion.button>
-
-              {session.role === 'PENGAWAS' && audits.length > 0 && (
-                <select
-                  aria-label="Pilih satuan PAUD binaan"
-                  value={selectedAuditId}
-                  onChange={(e) => onSelectAudit(e.target.value)}
-                  className="rounded-full border border-[#111827]/15 bg-white/95 px-4 py-2.5 text-sm font-bold text-[#111827] shadow-soft"
-                >
-                  {audits.map((a) => (
-                    <option key={a.audit_id} value={a.audit_id}>
-                      Fokus: {a.school_name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
+                {audits.map((a) => (
+                  <option key={a.audit_id} value={a.audit_id}>
+                    Fokus: {a.school_name}
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
         </div>
       </section>
@@ -231,7 +228,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             </StaggerItem>
           </StaggerContainer>
 
-          {/* Quick Task Cards strictly for Kepala Satuan PAUD */}
+          {/* Quick Task Cards strictly for Kepala Satuan / Sekolah */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
@@ -257,7 +254,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               },
               {
                 title: 'Rapor Mutu',
-                desc: 'Lihat dan cetak ringkasan resmi kondisi satuan PAUD Anda.',
+                desc: 'Lihat dan cetak ringkasan resmi kondisi satuan pendidikan Anda.',
                 icon: Award,
                 bg: 'bg-[#FCE7F3]',
                 menu: 'M11' as MenuId,
@@ -295,7 +292,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-[#DC2626]" />
                 <div>
                   <p className="text-base font-extrabold text-[#991B1B]">
-                    {p0Queues.length} Satuan PAUD Memerlukan Penanganan Darurat
+                    {p0Queues.length} Satuan Pendidikan Memerlukan Penanganan Darurat
                   </p>
                   <p className="text-sm text-[#7F1D1D]">
                     Segera tinjau daftar Antrean Pembinaan untuk pendampingan prioritas utama.
@@ -336,7 +333,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <p className="mt-2 text-3xl font-extrabold text-[#111827] tabular-nums">
                   {overdueQueues.length}
                 </p>
-                <p className="mt-1 text-sm text-[#374151]">Satuan PAUD terlambat dibina</p>
+                <p className="mt-1 text-sm text-[#374151]">Satuan Pendidikan terlambat dibina</p>
               </button>
             </StaggerItem>
             <StaggerItem>
@@ -371,7 +368,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           <section className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
               <div>
-                <h2 className="text-lg font-extrabold text-[#111827]">Daftar Satuan PAUD Binaan</h2>
+                <h2 className="text-lg font-extrabold text-[#111827]">Daftar Satuan Pendidikan Binaan</h2>
                 <p className="text-sm text-[#4B5563]">
                   Pilih lembaga untuk langsung memeriksa penilaian atau mencetak Rapor Mutu.
                 </p>
@@ -482,7 +479,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <thead className="bg-[#F7F8FC] text-xs uppercase text-[#4B5563]">
                   <tr>
                     <th className="px-4 py-3">Kecamatan</th>
-                    <th className="px-4 py-3 text-right">Total Satuan PAUD</th>
+                    <th className="px-4 py-3 text-right">Total Satuan Pendidikan</th>
                     <th className="px-4 py-3 text-right">Sangat Mendesak</th>
                     <th className="px-4 py-3 text-right">Persentase Capaian</th>
                   </tr>
@@ -517,7 +514,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-extrabold uppercase text-[#5B21B6]">
-                    Satuan PAUD Terdaftar
+                    Satuan Pendidikan Terdaftar
                   </p>
                   <Building2 className="h-5 w-5 text-[#5B21B6]" />
                 </div>
@@ -570,7 +567,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
             <StaggerItem>
               <div className="stitch-bento-card bg-[#EDE9FE] p-5">
                 <p className="text-xs font-extrabold uppercase text-[#5B21B6]">
-                  Satuan PAUD Terpantau
+                  Satuan Pendidikan Terpantau
                 </p>
                 <p className="mt-2 text-3xl font-extrabold text-[#111827] tabular-nums">
                   {summary?.total_schools ?? schools.length} lembaga
@@ -640,7 +637,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                 <thead className="bg-[#F7F8FC] text-xs uppercase text-[#4B5563]">
                   <tr>
                     <th className="px-4 py-3">Kecamatan</th>
-                    <th className="px-4 py-3 text-right">Total Satuan PAUD</th>
+                    <th className="px-4 py-3 text-right">Total Satuan Pendidikan</th>
                     <th className="px-4 py-3 text-right">Sangat Mendesak</th>
                     <th className="px-4 py-3 text-right">Capaian Wilayah</th>
                   </tr>
@@ -663,7 +660,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
         </div>
       )}
 
-      {/* Compact task checklist for Kepala Satuan PAUD if actions exist */}
+      {/* Compact task checklist for Kepala Satuan / Sekolah if actions exist */}
       {hasActivity && session.role === 'KEPALA_TK' && actions.length > 0 && (
         <section className="rounded-[28px] border border-[#E5E7EB] bg-white p-6 shadow-soft">
           <div className="flex items-center justify-between pb-3">
