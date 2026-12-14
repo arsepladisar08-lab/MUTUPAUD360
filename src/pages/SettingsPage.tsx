@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { History, Settings, Trash2, Users } from 'lucide-react';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { ROLE_LABELS } from '../lib/plainLanguage';
-import type { RoleCode, AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu';
+import type { AppConfigRecord, AuditLogRecord, UserSession } from '../types/mutu';
 
 interface SettingsPageProps {
   session: UserSession;

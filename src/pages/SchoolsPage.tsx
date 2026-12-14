@@ -213,7 +213,7 @@ export const SchoolsPage: React.FC<SchoolsPageProps> = ({
               <div className="flex items-center justify-between border-b border-[#E5E7EB] pb-4">
                 <div>
                   <h2 className="text-base font-extrabold text-[#111827]">
-                    {creating ? 'Tambah Satuan Pendidikan Baru' : `Ubah Profil — ${editing?.name}`}
+                    {creating ? 'Tambah Satuan Pendidikan Baru' : `Ubah Profil — ${editing?.school_name}`}
                   </h2>
                   <p className="text-xs text-[#6B7280]">
                     {session.role === 'KEPALA_TK'
