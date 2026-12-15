@@ -10,7 +10,6 @@ import {
 import { PageTransition } from './components/MotionPrimitives';
 import { SonnerToast } from './components/SonnerToast';
 import { StepUpPinModal } from './components/StepUpPinModal';
-import { useTheme } from './hooks/useTheme';
 import { MENU_TO_SLUG, SLUG_TO_MENU } from './lib/plainLanguage';
 import { isMenuAllowedForRole } from './lib/roleAccess';
 import {
@@ -81,8 +80,6 @@ interface PendingPinAction {
 }
 
 export const App: React.FC = () => {
-  // Inisialisasi tema terang/gelap sejak root aplikasi
-  useTheme();
   // Tampilan pertama yang dimuat selalu Halaman Login bila belum ada sesi aktif
   const [session, setSession] = useState<UserSession | null>(() => getStoredSession());
 
@@ -393,16 +390,16 @@ export const App: React.FC = () => {
                       onCreateSchool={async (payload) => {
                         const res = await callGasApi('schools.create', payload as Record<string, unknown>);
                         if (isGasSuccess(res)) {
-                          pushToast('success', 'Satuan Pendidikan Ditambahkan');
+                          pushToast('success', 'Satuan TK Ditambahkan');
                           await refreshAll();
                         } else {
-                          pushToast('error', 'Gagal Menambah Satuan Pendidikan', res.error?.message);
+                          pushToast('error', 'Gagal Menambah TK', res.error?.message);
                         }
                       }}
                       onUpdateSchool={async (payload) => {
                         const res = await callGasApi('schools.update', payload as Record<string, unknown>);
                         if (isGasSuccess(res)) {
-                          pushToast('success', 'Profil Satuan Pendidikan Diperbarui');
+                          pushToast('success', 'Profil TK Diperbarui');
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Memperbarui Profil', res.error?.message);
@@ -411,7 +408,7 @@ export const App: React.FC = () => {
                       onTestForbiddenSchoolAccess={async () => {
                         const res = await callGasApi('schools.get', { school_id: 'DUMMY-TK-002' });
                         if (!isGasSuccess(res)) {
-                          pushToast('error', 'Akses Dibatasi', res.error?.message);
+                          pushToast('error', 'RBAC Menolak Akses', res.error?.message);
                         }
                       }}
                     />
@@ -444,10 +441,10 @@ export const App: React.FC = () => {
                       onEscalateP0={async (auditId, reason) => {
                         const res = await callGasApi('audits.escalateP0', { audit_id: auditId, reason });
                         if (isGasSuccess(res)) {
-                          pushToast('warning', 'Status Darurat Aktif', 'Satuan masuk penanganan segera tanpa menunggu audit lengkap.');
+                          pushToast('warning', 'Eskalasi P0 Aktif', 'Satuan masuk penanganan segera tanpa menunggu audit lengkap.');
                           await refreshAll();
                         } else {
-                          pushToast('error', 'Gagal Menandai Darurat', res.error?.message);
+                          pushToast('error', 'Gagal Eskalasi P0', res.error?.message);
                         }
                       }}
                     />
@@ -462,7 +459,7 @@ export const App: React.FC = () => {
                       onSaveDraft={async (auditId, hScores) => {
                         const res = await callGasApi('audits.saveDraft', { audit_id: auditId, h_scores: hScores });
                         if (isGasSuccess(res)) {
-                          pushToast('success', 'Draf Cek Layanan Tersimpan');
+                          pushToast('success', 'Draft Layanan (IKL) Tersimpan');
                           await refreshAll();
                         } else {
                           pushToast('error', 'Gagal Menyimpan', res.error?.message);
@@ -519,7 +516,7 @@ export const App: React.FC = () => {
                             pushToast('info', 'Audit Dikembalikan untuk Revisi');
                             await refreshAll();
                           } else {
-                            pushToast('error', 'Akses Dibatasi', res.error?.message);
+                            pushToast('error', 'Ditolak Server/RBAC', res.error?.message);
                           }
                         }
                       }}
@@ -530,19 +527,6 @@ export const App: React.FC = () => {
                     <PriorityQueuePage
                       session={session}
                       queues={queues}
-                      onAssignCoaching={async (payload) => {
-                        const res = await callGasApi('recipes.assignCoaching', payload as unknown as Record<string, unknown>);
-                        if (isGasSuccess(res)) {
-                          pushToast(
-                            'success',
-                            'Resep Pembinaan Diterapkan',
-                            `${payload.steps.length} langkah pembinaan telah ditambahkan ke Rencana 30 Hari ${payload.school_name}.`
-                          );
-                          await refreshAll();
-                        } else {
-                          pushToast('error', 'Gagal Menerapkan Pembinaan', res.error?.message);
-                        }
-                      }}
                       onOverrideQueue={async (queueId, priority, reason) => {
                         if (session.role === 'KOORDINATOR') {
                           setPendingPin({
@@ -569,7 +553,7 @@ export const App: React.FC = () => {
                             reason,
                           });
                           if (!isGasSuccess(res)) {
-                            pushToast('error', 'Akses Dibatasi', res.error?.message);
+                            pushToast('error', 'Ditolak Server/RBAC', res.error?.message);
                           }
                         }
                       }}
@@ -580,7 +564,6 @@ export const App: React.FC = () => {
                     <ActionsPage
                       session={session}
                       actions={actions}
-                      audits={audits}
                       recipes={recipes}
                       focusSchoolId={audits.find((a) => a.audit_id === selectedAuditId)?.school_id}
                       onUpdateProgress={async (payload) => {
@@ -613,7 +596,7 @@ export const App: React.FC = () => {
                         const execVerify = async (pinToken?: string) => {
                           const res = await callGasApi('verification.submit', payload, { pinToken });
                           if (isGasSuccess(res)) {
-                            pushToast('success', 'Hasil Pemeriksaan Tersimpan');
+                            pushToast('success', `Verifikasi ${payload.verification_status} Tersimpan`);
                             await refreshAll();
                           } else {
                             pushToast('error', 'Verifikasi Ditolak', res.error?.message);
@@ -621,7 +604,7 @@ export const App: React.FC = () => {
                         };
                         if (payload.verification_status === 'V4' && session.role === 'PENGAWAS') {
                           setPendingPin({
-                            label: 'Sahkan Penutupan Tindak Lanjut',
+                            label: `Tutup Sah V4 untuk ${payload.action_id}`,
                             targetAction: 'stepup.confirm',
                             execute: execVerify,
                           });
@@ -651,7 +634,7 @@ export const App: React.FC = () => {
                       onLogExport={async (format) => {
                         const res = await callGasApi('reports.export', { format });
                         if (isGasSuccess(res)) {
-                          pushToast('success', `Ekspor ${format} Tercatat`, 'Dilengkapi metadata periode dan cap waktu resmi.');
+                          pushToast('success', `Ekspor ${format} Tercatat`, 'Dilengkapi metadata periode & versi rumus SRS DISPENDIK-02-v1.0.');
                         } else {
                           pushToast('error', 'Ekspor Ditolak', res.error?.message);
                         }
@@ -676,42 +659,15 @@ export const App: React.FC = () => {
                           pushToast('error', 'Gagal Memproses Pendaftaran', res.error?.message);
                         }
                       }}
-                      onManageUser={async (payload) => {
-                        const res = await callGasApi('users.manage', payload as unknown as Record<string, unknown>);
-                        if (isGasSuccess(res)) {
-                          const titleMap = {
-                            create: 'Akun Internal Dibuat',
-                            toggle_active: 'Status Akun Diperbarui',
-                            reset_password: 'Kata Sandi Direset',
-                          };
-                          pushToast('success', titleMap[payload.operation]);
-                          await refreshAll();
-                        } else {
-                          pushToast('error', 'Gagal Mengelola Pengguna', res.error?.message);
-                        }
-                      }}
-                      onSaveBankRecipe={async (payload) => {
-                        const res = await callGasApi('recipes.saveBank', payload as unknown as Record<string, unknown>);
-                        if (isGasSuccess(res)) {
-                          pushToast('success', 'Templat Bank Resep Disimpan', payload.title);
-                          await refreshAll();
-                        } else {
-                          pushToast('error', 'Gagal Menyimpan Bank Resep', res.error?.message);
-                        }
-                      }}
                       logs={logs}
-                      onApproveConfig={async (updates) => {
+                      onApproveConfig={async () => {
                         setPendingPin({
-                          label: 'Sahkan Versi Konfigurasi Baru',
-                          targetAction: 'stepup.confirm',
+                            label: 'Sahkan Versi Konfigurasi Baru',
+                            targetAction: 'stepup.confirm',
                           execute: async (pinToken) => {
                             const res = await callGasApi(
                               'config.approveVersion',
-                              {
-                                config_version: 'v1.1',
-                                weights: updates?.weights,
-                                sla_days: updates?.sla_days,
-                              },
+                              { config_version: 'SRS-1.0.1' },
                               { pinToken }
                             );
                             if (isGasSuccess(res)) {

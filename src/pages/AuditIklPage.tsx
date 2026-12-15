@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, ArrowUpDown, HardDrive, Lock, Save, Send } from 'lucide-react';
+import { AlertTriangle, ArrowUpDown, HardDrive, Save, Send } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import {
@@ -56,7 +56,6 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
   const [localSavedAt, setLocalSavedAt] = useState<string | null>(null);
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   useEffect(() => {
     if (!current) return;
@@ -116,13 +115,7 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
     () => IKL_INDICATORS.filter((ind) => hScores[ind.code] !== undefined).length,
     [hScores]
   );
-  const isKepalaLocked =
-    session.role === 'KEPALA_TK' &&
-    (current?.status === 'MENUNGGU_VALIDASI' ||
-      current?.status === 'VALID' ||
-      current?.status === 'ESKALASI_P0');
-  const isPengawasReadOnly = session.role === 'PENGAWAS';
-  const canEdit = session.role === 'KEPALA_TK' && !isKepalaLocked;
+  const canEdit = session.role === 'PENGAWAS' || session.role === 'KEPALA_TK';
 
   if (!current) {
     return (
@@ -158,25 +151,6 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         }}
         onCancel={() => setPendingSwitchId(null)}
       />
-      <ConfirmDialog
-        open={confirmSubmitOpen}
-        title="Konfirmasi Kirim Cek Layanan ke Pengawas"
-        description={`Anda akan mengirim ${filledCount} dari ${IKL_INDICATORS.length} layanan esensial untuk ${current.school_name}. Setelah dikirim, formulir otomatis terkunci dan tidak dapat diubah kecuali Pengawas meminta perbaikan.`}
-        confirmLabel="Ya, Kirim & Kunci Data"
-        cancelLabel="Periksa Lagi"
-        onConfirm={async () => {
-          setConfirmSubmitOpen(false);
-          setSaving(true);
-          try {
-            await onSubmitValidation(current.audit_id, hScores);
-            clearLocalDraft(current.audit_id);
-            setSubmitSuccess(true);
-          } finally {
-            setSaving(false);
-          }
-        }}
-        onCancel={() => setConfirmSubmitOpen(false)}
-      />
 
       <PageHeroHeading
         prefix="Cek"
@@ -208,39 +182,13 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
         )}
       </div>
 
-      {isKepalaLocked && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#F59E0B]/40 bg-[#FEF3C7] px-4 py-3.5 text-sm text-[#92400E]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-          <div>
-            <p className="font-extrabold">Formulir Cek Layanan Terkunci</p>
-            <p className="mt-0.5 text-xs">
-              Data telah dikirim ke Pengawas atau sudah disahkan. Pengeditan terkunci sampai Pengawas meminta perbaikan.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {isPengawasReadOnly && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#93C5FD] bg-[#EFF6FF] px-4 py-3.5 text-sm text-[#1E3A8A]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-          <div>
-            <p className="font-extrabold">Mode Baca Saja (Pengawas)</p>
-            <p className="mt-0.5 text-xs">
-              Pengawas hanya memeriksa hasil dan bukti dukung tanpa mengubah isian Kepala Satuan. Lakukan pengesahan atau permintaan perbaikan pada menu <strong>Validasi Pengawas</strong>.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {current.status === 'REVISI' && session.role === 'KEPALA_TK' && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3.5 text-sm text-[#991B1B]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
-          <div>
-            <p className="font-extrabold">Perbaikan Diminta Pengawas</p>
-            <p className="mt-0.5 text-xs">
-              Catatan Pengawas: <strong>{current.revision_reason || 'Mohon periksa kembali kelengkapan layanan dan unggah bukti pendukung.'}</strong>
-            </p>
-          </div>
+      {current.status === 'VALID' && canEdit && (
+        <div className="flex items-start gap-2.5 rounded-[22px] border border-[#F59E0B] bg-[#FEF3C7] px-4 py-3 text-sm text-[#111827]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+          <p>
+            Penilaian ini berstatus <strong>Sudah disahkan</strong>. Menyimpan perubahan skor akan{' '}
+            <strong>membatalkan pengesahan secara otomatis</strong> sehingga perlu diperiksa ulang oleh Pengawas.
+          </p>
         </div>
       )}
 
@@ -408,7 +356,16 @@ export const AuditIklPage: React.FC<AuditIklPageProps> = ({
             type="button"
             disabled={saving}
             whileTap={{ scale: 0.96 }}
-            onClick={() => setConfirmSubmitOpen(true)}
+            onClick={async () => {
+              setSaving(true);
+              try {
+                await onSubmitValidation(current.audit_id, hScores);
+                clearLocalDraft(current.audit_id);
+                setSubmitSuccess(true);
+              } finally {
+                setSaving(false);
+              }
+            }}
             className="inline-flex items-center gap-2 rounded-full bg-[#15803D] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#166534] disabled:opacity-50"
           >
             <Send className="h-4 w-4" />

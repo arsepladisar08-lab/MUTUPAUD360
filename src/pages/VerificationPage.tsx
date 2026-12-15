@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckSquare, Info } from 'lucide-react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   PageHeroHeading,
   SPRING_SNAPPY,
@@ -80,7 +79,6 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
   );
   const [score, setScore] = useState<0 | 1 | 2 | 3>(selected?.achievement_score ?? 2);
   const [reason, setReason] = useState('');
-  const [confirmOpen, setConfirmOpen] = useState(false);
 
   useEffect(() => {
     if (selected) {
@@ -101,25 +99,6 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <ConfirmDialog
-        open={confirmOpen && Boolean(selected)}
-        title="Konfirmasi Simpan Hasil Pemeriksaan"
-        description={`Anda akan menetapkan status "${formatVerificationStatus(targetV)}" dengan skor capaian ${score}/3 (${SCORE_MEANINGS[score]}) untuk rencana "${selected?.title ?? ''}". Lanjutkan pengiriman hasil ke tahap berikutnya?`}
-        confirmLabel="Ya, Simpan Hasil"
-        cancelLabel="Periksa Lagi"
-        variant={targetV === 'V5' ? 'danger' : 'warning'}
-        onConfirm={async () => {
-          if (!selected) return;
-          setConfirmOpen(false);
-          await onSubmitVerification({
-            action_id: selected.action_id,
-            verification_status: targetV,
-            achievement_score: score,
-            reason: reason.trim() || undefined,
-          });
-        }}
-        onCancel={() => setConfirmOpen(false)}
-      />
       <PageHeroHeading
         prefix="Cek hasil"
         highlight="tindak lanjut"
@@ -298,7 +277,14 @@ export const VerificationPage: React.FC<VerificationPageProps> = ({
                   type="button"
                   disabled={v5MissingReason}
                   whileTap={!v5MissingReason ? { scale: 0.96 } : undefined}
-                  onClick={() => setConfirmOpen(true)}
+                  onClick={() =>
+                    void onSubmitVerification({
+                      action_id: selected.action_id,
+                      verification_status: targetV,
+                      achievement_score: score,
+                      reason: reason.trim() || undefined,
+                    })
+                  }
                   className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white hover:bg-[#1F2937] disabled:opacity-50"
                 >
                   <CheckSquare className="h-4 w-4" />

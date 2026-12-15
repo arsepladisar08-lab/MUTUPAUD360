@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowUpDown,
   HardDrive,
-  Lock,
   Save,
   Send,
   ShieldAlert,
@@ -173,7 +172,6 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
 
   const [pendingAction, setPendingAction] = useState<(() => void) | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
-  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
   const confirmLeaveIfDirty = (action: () => void) => {
     if (isDirty) {
@@ -208,13 +206,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
     );
   }
 
-  const isKepalaLocked =
-    session.role === 'KEPALA_TK' &&
-    (current.status === 'MENUNGGU_VALIDASI' ||
-      current.status === 'VALID' ||
-      current.status === 'ESKALASI_P0');
-  const isPengawasReadOnly = session.role === 'PENGAWAS';
-  const canEdit = session.role === 'KEPALA_TK' && !isKepalaLocked;
+  const canEdit = session.role === 'PENGAWAS' || session.role === 'KEPALA_TK';
   const dimDef = QPI_DIMENSION_GROUPS.find((d) => d.key === activeDim) ?? QPI_DIMENSION_GROUPS[0];
   const dimIndicators = QPI_INDICATORS.filter((ind) =>
     (dimDef.codes as readonly string[]).includes(ind.code)
@@ -242,20 +234,6 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         }}
         onCancel={() => setPendingAction(null)}
       />
-      <ConfirmDialog
-        open={confirmSubmitOpen}
-        title="Konfirmasi Kirim Cek Mutu ke Pengawas"
-        description={`Anda akan mengirim ${filledTotal} dari 16 indikator Cek Mutu untuk ${current.school_name}. Setelah dikirim, formulir akan otomatis terkunci dan tidak dapat diedit kecuali Pengawas meminta perbaikan.`}
-        confirmLabel="Ya, Kirim & Kunci Data"
-        cancelLabel="Periksa Lagi"
-        onConfirm={async () => {
-          setConfirmSubmitOpen(false);
-          await onSubmitValidation(current.audit_id, localScores, notes, localRiskScores);
-          clearLocalDraft(current.audit_id);
-          setSubmitSuccess(true);
-        }}
-        onCancel={() => setConfirmSubmitOpen(false)}
-      />
       <PageHeroHeading
         prefix="Instrumen"
         highlight="cek mutu"
@@ -282,7 +260,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
           </span>
           <div>
             <p className="font-extrabold">
-              Arah Skor Cek Mutu: 0 = Baik / Tanpa Kesenjangan → 3 = Kesenjangan Berat
+              Arah Skor Cek Mutu (IKM): 0 = Baik / Tanpa Kesenjangan → 3 = Kesenjangan Berat
             </p>
             <p className="text-[11px] text-[#374151]">
               Semakin tinggi tingkat masalah mutu, semakin besar kebutuhan pendampingan (berlawanan dengan arah skor kelengkapan layanan).
@@ -297,39 +275,14 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
         )}
       </div>
 
-      {isKepalaLocked && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#F59E0B]/40 bg-[#FEF3C7] px-4 py-3.5 text-xs text-[#92400E]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
-          <div>
-            <p className="font-extrabold">Formulir Terkunci Otomatis</p>
-            <p className="mt-0.5">
-              Hasil Cek Mutu telah dikirim ke Pengawas atau sudah disahkan. Perubahan skor dikunci untuk menjaga keaslian data, kecuali Pengawas mengembalikan berkas untuk perbaikan.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {isPengawasReadOnly && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#93C5FD] bg-[#EFF6FF] px-4 py-3.5 text-xs text-[#1E3A8A]">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#2563EB]" />
-          <div>
-            <p className="font-extrabold">Mode Baca Saja (Pengawas)</p>
-            <p className="mt-0.5">
-              Pengawas tidak dapat mengubah skor yang diisi Kepala Satuan. Silakan buka halaman <strong>Validasi Pengawas</strong> untuk menyetujui hasil (membentuk resep otomatis) atau mengembalikan untuk perbaikan beserta catatan.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {current.status === 'REVISI' && session.role === 'KEPALA_TK' && (
-        <div className="flex items-start gap-3 rounded-[22px] border border-[#FCA5A5] bg-[#FEF2F2] px-4 py-3.5 text-xs text-[#991B1B]">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
-          <div>
-            <p className="font-extrabold">Kunci Dibuka — Pengawas Meminta Perbaikan</p>
-            <p className="mt-0.5">
-              Catatan Pengawas: <strong>{current.revision_reason || 'Mohon lengkapi indikator dan bukti dukung sebelum mengirim ulang.'}</strong>
-            </p>
-          </div>
+      {/* PRD Bab 7 & 15: Explicit Re-validation Warning when editing a VALID audit */}
+      {current.status === 'VALID' && canEdit && (
+        <div className="flex items-start gap-2.5 rounded-[22px] border border-[#F59E0B] bg-[#FEF3C7] px-4 py-3 text-xs text-[#111827]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+          <p>
+            Audit ini berstatus <strong>VALID</strong>. Menyimpan perubahan skor akan{' '}
+            <strong>membatalkan validasi secara otomatis</strong> dan mewajibkan validasi ulang Pengawas (riwayat lama tetap tersimpan).
+          </p>
         </div>
       )}
 
@@ -633,7 +586,7 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[26px] border border-[#E5E7EB] bg-white p-4 shadow-soft">
         <div className="text-sm text-[#374151]">
           <span className="font-extrabold text-[#111827]">Cek sebelum kirim:</span>{' '}
-          {filledTotal} dari 16 indikator terisi • Nilai {describeIkmGap(liveIkm.ikm_raw)} (Nilai{' '}
+          {filledTotal} dari 16 indikator terisi • Nilai {describeIkmGap(liveIkm.ikm_raw)} (IKM{' '}
           {formatDecimalId(liveIkm.ikm_raw)})
         </div>
 
@@ -656,7 +609,11 @@ export const AuditQpiPage: React.FC<AuditQpiPageProps> = ({
             type="button"
             whileTap={{ scale: 0.96 }}
             disabled={!canEdit}
-            onClick={() => setConfirmSubmitOpen(true)}
+            onClick={async () => {
+              await onSubmitValidation(current.audit_id, localScores, notes, localRiskScores);
+              clearLocalDraft(current.audit_id);
+              setSubmitSuccess(true);
+            }}
             className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1F2937] disabled:opacity-50"
           >
             <Send className="h-4 w-4" />

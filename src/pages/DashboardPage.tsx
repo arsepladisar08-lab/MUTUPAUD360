@@ -117,7 +117,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
           className="h-52 w-full object-cover object-right sm:h-64 lg:absolute lg:inset-0 lg:h-full lg:w-full"
         />
         {/* Luminous left-to-right airy fade on desktop (exact reference style) */}
-        <div className="hero-panoramic-fade pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[43%] lg:to-transparent" />
+        <div className="pointer-events-none hidden lg:absolute lg:inset-0 lg:block lg:bg-gradient-to-r lg:from-[#F8FBFF] lg:via-[#F4F9FF]/95 lg:via-[43%] lg:to-transparent" />
 
         <div className="relative z-10 p-6 sm:p-8 lg:max-w-[56%] lg:px-10 lg:py-10">
           <p className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-[#1D6FE2]">

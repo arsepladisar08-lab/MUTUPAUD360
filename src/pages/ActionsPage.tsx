@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CheckCircle2, ClipboardList, Lightbulb, Lock, Printer, Save } from 'lucide-react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
+import { CheckCircle2, ClipboardList, Lightbulb, Printer, Save } from 'lucide-react';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { PrintFormalFooter, PrintFormalHeader } from '../components/PrintFormalHeader';
 import { VerificationBadge } from '../components/PriorityBadge';
@@ -13,7 +12,6 @@ import { calculateCRT } from '../lib/mutuEngine';
 import { formatExecutionStatus, formatPercentId } from '../lib/plainLanguage';
 import type {
   ActionItemRecord,
-  AuditRecord,
   ExecutionStatus,
   RecipeRecord,
   UserSession,
@@ -22,7 +20,6 @@ import type {
 interface ActionsPageProps {
   session: UserSession;
   actions: ActionItemRecord[];
-  audits?: AuditRecord[];
   recipes?: RecipeRecord[];
   focusSchoolId?: string;
   onUpdateProgress: (payload: {
@@ -53,7 +50,6 @@ const EXECUTION_STATUSES: ExecutionStatus[] = [
 export const ActionsPage: React.FC<ActionsPageProps> = ({
   session,
   actions,
-  audits = [],
   recipes = [],
   focusSchoolId,
   onUpdateProgress,
@@ -91,7 +87,6 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
     selected?.evidence_file_name
   );
   const [saving, setSaving] = useState(false);
-  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
 
   useEffect(() => {
     if (selected) {
@@ -108,18 +103,7 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
     return recipes.find((r) => r.school_id === sid) ?? recipes[0];
   }, [recipes, selected?.school_id, focusSchoolId]);
 
-  const relevantAudit = useMemo(() => {
-    const sid = selected?.school_id ?? focusSchoolId ?? session.assigned_schools[0];
-    return audits.find((a) => a.school_id === sid);
-  }, [audits, selected?.school_id, focusSchoolId, session.assigned_schools]);
-
-  const isLockedByValidation =
-    audits.length > 0 &&
-    Boolean(relevantAudit) &&
-    relevantAudit?.status !== 'VALID' &&
-    orderedActions.length === 0;
-
-  const canEdit = (session.role === 'KEPALA_TK' || session.role === 'PENGAWAS') && !isLockedByValidation;
+  const canEdit = session.role === 'KEPALA_TK' || session.role === 'PENGAWAS';
   const crt = useMemo(() => calculateCRT(actions), [actions]);
   const submittedOrDoneCount = actions.filter(
     (a) => a.execution_status === 'bukti_diajukan' || a.execution_status === 'selesai'
@@ -141,29 +125,6 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <ConfirmDialog
-        open={confirmSaveOpen && Boolean(selected)}
-        title="Konfirmasi Kirim Kemajuan Rencana 30 Hari"
-        description={`Anda akan menyimpan status "${formatExecutionStatus(status)}" untuk kegiatan "${selected?.title ?? ''}". Jika memilih "Bukti Diajukan", data akan langsung masuk ke antrean pemeriksaan Pengawas.`}
-        confirmLabel="Ya, Simpan & Kirim"
-        cancelLabel="Periksa Lagi"
-        onConfirm={async () => {
-          if (!selected) return;
-          setConfirmSaveOpen(false);
-          setSaving(true);
-          try {
-            await onUpdateProgress({
-              action_id: selected.action_id,
-              execution_status: status,
-              evidence_note: note,
-              evidence_file_name: attachedFileName,
-            });
-          } finally {
-            setSaving(false);
-          }
-        }}
-        onCancel={() => setConfirmSaveOpen(false)}
-      />
       <div className="no-print">
         <PageHeroHeading
           prefix="Rencana"
@@ -173,10 +134,9 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
           rightSlot={
             <motion.button
               type="button"
-              disabled={isLockedByValidation}
-              whileTap={!isLockedByValidation ? { scale: 0.96 } : undefined}
+              whileTap={{ scale: 0.96 }}
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-[#1F2937] disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-5 py-2.5 text-sm font-bold text-white shadow-soft hover:bg-[#1F2937]"
             >
               <Printer className="h-4 w-4" />
               Cetak Rencana (PDF)
@@ -193,20 +153,6 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
           documentCode="REN-30H-2026"
         />
       </div>
-
-      {isLockedByValidation && (
-        <div className="no-print flex flex-col items-center justify-center rounded-[28px] border border-[#F59E0B]/40 bg-[#FEF3C7]/70 p-8 text-center shadow-soft">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F59E0B] text-white">
-            <Lock className="h-6 w-6" />
-          </div>
-          <h2 className="mt-4 text-lg font-extrabold text-[#111827]">
-            Rencana 30 Hari Terkunci — Menunggu Pengesahan Pengawas
-          </h2>
-          <p className="mt-2 max-w-xl text-sm text-[#4B5563]">
-            Daftar kegiatan perbaikan 30 hari otomatis dibentuk dari hasil <strong>Cek Mutu</strong> &amp; <strong>Cek Layanan</strong> setelah disahkan oleh Pengawas (atau setelah Koordinator menerapkan paket pembinaan). Selesaikan dan kirim penilaian terlebih dahulu.
-          </p>
-        </div>
-      )}
 
       <div className="no-print grid gap-4 sm:grid-cols-3">
         <div className="stitch-bento-card bg-[#DCFCE7] p-5">
@@ -379,7 +325,19 @@ export const ActionsPage: React.FC<ActionsPageProps> = ({
                     type="button"
                     disabled={saving}
                     whileTap={{ scale: 0.96 }}
-                    onClick={() => setConfirmSaveOpen(true)}
+                    onClick={async () => {
+                      setSaving(true);
+                      try {
+                        await onUpdateProgress({
+                          action_id: selected.action_id,
+                          execution_status: status,
+                          evidence_note: note,
+                          evidence_file_name: attachedFileName,
+                        });
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
                     className="inline-flex items-center gap-2 rounded-full bg-[#111827] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#1F2937] disabled:opacity-50"
                   >
                     <Save className="h-4 w-4" />

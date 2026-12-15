@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CheckCircle2, FileCheck2, RotateCcw } from 'lucide-react';
-import { ConfirmDialog } from '../components/ConfirmDialog';
 import { PageHeroHeading, SPRING_SNAPPY } from '../components/MotionPrimitives';
 import { AuditStatusBadge, PriorityBadge } from '../components/PriorityBadge';
 import { IKL_INDICATORS, QPI_INDICATORS } from '../data/srsMasterData';
@@ -42,7 +41,6 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
       ''
   );
   const [reviseReason, setReviseReason] = useState('');
-  const [pendingDecision, setPendingDecision] = useState<'APPROVE' | 'REVISE' | null>(null);
 
   const selected = audits.find((a) => a.audit_id === selectedId) ?? audits[0];
 
@@ -104,41 +102,11 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
 
   return (
     <div className="space-y-6">
-      <ConfirmDialog
-        open={pendingDecision !== null && Boolean(selected)}
-        title={
-          pendingDecision === 'APPROVE'
-            ? 'Konfirmasi Pengesahan Penilaian'
-            : 'Konfirmasi Pengembalian untuk Perbaikan'
-        }
-        description={
-          pendingDecision === 'APPROVE'
-            ? `Anda akan mengesahkan penilaian ${selected?.school_name ?? ''}. Sistem akan otomatis menghitung tingkat prioritas, membentuk resep pembinaan 30 hari berdasarkan rumus, dan membuka akses Rapor Mutu.`
-            : `Berkas ${selected?.school_name ?? ''} akan dikembalikan kepada Kepala Satuan agar kunci edit terbuka dengan catatan: "${reviseReason.trim()}". Lanjutkan?`
-        }
-        confirmLabel={
-          pendingDecision === 'APPROVE' ? 'Ya, Sahkan & Bentuk Resep' : 'Ya, Kembalikan untuk Perbaikan'
-        }
-        cancelLabel="Periksa Lagi"
-        variant={pendingDecision === 'REVISE' ? 'danger' : 'warning'}
-        onConfirm={async () => {
-          if (!selected || !pendingDecision) return;
-          const decision = pendingDecision;
-          setPendingDecision(null);
-          await onValidate(
-            selected.audit_id,
-            decision,
-            decision === 'REVISE' ? reviseReason.trim() : undefined
-          );
-          if (decision === 'REVISE') setReviseReason('');
-        }}
-        onCancel={() => setPendingDecision(null)}
-      />
       <PageHeroHeading
         prefix="Validasi"
         highlight="pengawas"
         highlightClass="bg-[#FDE68A]"
-        subtitle="Pengawas memeriksa data & bukti tanpa mengubah isian lembaga, lalu memutuskan Setuju (membentuk resep pembinaan otomatis sesuai rumus) atau Minta Perbaikan disertai catatan."
+        subtitle="Periksa ringkasan skor per dimensi, indikator bermasalah, dan berkas bukti sebelum mengesahkan audit."
       />
 
       <div className="grid gap-5 lg:grid-cols-12">
@@ -347,7 +315,7 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
                   type="button"
                   whileTap={canRevise ? { scale: 0.96 } : undefined}
                   disabled={!canRevise}
-                  onClick={() => setPendingDecision('REVISE')}
+                  onClick={() => void onValidate(selected.audit_id, 'REVISE', reviseReason.trim())}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DC2626] bg-white px-4 py-2.5 text-sm font-bold text-[#DC2626] hover:bg-[#FEF2F2] disabled:cursor-not-allowed disabled:border-[#E5E7EB] disabled:text-[#9CA3AF]"
                 >
                   <RotateCcw className="h-4 w-4" />
@@ -356,7 +324,7 @@ export const ValidationPage: React.FC<ValidationPageProps> = ({
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.96 }}
-                  onClick={() => setPendingDecision('APPROVE')}
+                  onClick={() => void onValidate(selected.audit_id, 'APPROVE')}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#15803D] px-5 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-[#166534]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
